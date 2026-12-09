@@ -298,6 +298,10 @@ rules:
     languages: ["c", "cpp"]
     patterns:
       - "crypto_(?:box|kx)_keypair\\("
+    # The NIST PQC reference API uses the same names (crypto_sign_keypair, crypto_kem_keypair), so only
+    # files that use libsodium count.
+    requires:
+      - "#\\s*include\\s*[<\"]sodium|\\bsodium_init\\s*\\("
     file_patterns:
       - "\\.(c|h)$"
       - "\\.(cc|cpp|cxx|hpp|hh|hxx|h)$"
@@ -318,6 +322,10 @@ rules:
     languages: ["c", "cpp"]
     patterns:
       - "crypto_sign(?:_ed25519)?_keypair\\("
+    # The NIST PQC reference API uses the same names (crypto_sign_keypair, crypto_kem_keypair), so only
+    # files that use libsodium count.
+    requires:
+      - "#\\s*include\\s*[<\"]sodium|\\bsodium_init\\s*\\("
     file_patterns:
       - "\\.(c|h)$"
       - "\\.(cc|cpp|cxx|hpp|hh|hxx|h)$"

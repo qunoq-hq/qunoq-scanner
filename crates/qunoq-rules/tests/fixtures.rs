@@ -33,9 +33,12 @@ fn read_fixtures(id: &str, kind: &str) -> Vec<(String, String)> {
     out
 }
 
+/// Matches the way the engine does: file context (`requires`), then per line, minus `not_patterns`.
 fn matches_per_line(rule: &CompiledRule, text: &str) -> bool {
-    text.lines()
-        .any(|line| rule.patterns.iter().any(|p| p.is_match(line)))
+    rule.context_ok(text)
+        && text
+            .lines()
+            .any(|line| rule.patterns.iter().any(|p| p.is_match(line)) && !rule.line_excluded(line))
 }
 
 fn extended() -> Vec<&'static CompiledRule> {

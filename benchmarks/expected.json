@@ -1,0 +1,163 @@
+{
+  "BurntSushi/ripgrep": {
+    "findings": 0,
+    "first_party": 0,
+    "first_party_rules": {},
+    "grade": "A",
+    "score": 100
+  },
+  "auth0/node-jsonwebtoken": {
+    "findings": 57,
+    "first_party": 6,
+    "first_party_rules": {
+      "JWT_ES256": 3,
+      "JWT_RS256": 3
+    },
+    "grade": "B",
+    "score": 78
+  },
+  "django/django": {
+    "findings": 5,
+    "first_party": 1,
+    "first_party_rules": {
+      "py-weak-hash": 1
+    },
+    "grade": "A",
+    "score": 96
+  },
+  "expressjs/express": {
+    "findings": 0,
+    "first_party": 0,
+    "first_party_rules": {},
+    "grade": "A",
+    "score": 100
+  },
+  "facebook/react": {
+    "findings": 2,
+    "first_party": 2,
+    "first_party_rules": {
+      "js-weak-hash": 2
+    },
+    "grade": "A",
+    "score": 98
+  },
+  "gin-gonic/gin": {
+    "findings": 2,
+    "first_party": 0,
+    "first_party_rules": {},
+    "grade": "A",
+    "score": 100
+  },
+  "golang-jwt/jwt": {
+    "findings": 28,
+    "first_party": 10,
+    "first_party_rules": {
+      "ECDSA_CRYPTO_GO": 2,
+      "JWT_ES256": 1,
+      "JWT_RS256": 1,
+      "RSA_CRYPTO_GO": 3,
+      "go-eddsa-import": 2,
+      "go-eddsa-sign-verify": 1
+    },
+    "grade": "D",
+    "score": 55
+  },
+  "jwtk/jjwt": {
+    "findings": 34,
+    "first_party": 10,
+    "first_party_rules": {
+      "ECDSA_KEYGEN_JAVA": 4,
+      "JWT_ES256": 2,
+      "JWT_RS256": 2,
+      "RSA_KEYGEN_JAVA": 2
+    },
+    "grade": "D",
+    "score": 46
+  },
+  "laravel/framework": {
+    "findings": 30,
+    "first_party": 13,
+    "first_party_rules": {
+      "BIN_EOL_CRYPTO_LIB": 2,
+      "BIN_SYMBOL": 1,
+      "php-weak-hash": 10
+    },
+    "grade": "B",
+    "score": 79
+  },
+  "open-quantum-safe/liboqs": {
+    "findings": 3,
+    "first_party": 3,
+    "first_party_rules": {
+      "c-ecb-mode": 3
+    },
+    "grade": "C",
+    "score": 74
+  },
+  "pallets/flask": {
+    "findings": 1,
+    "first_party": 1,
+    "first_party_rules": {
+      "py-weak-hash": 1
+    },
+    "grade": "A",
+    "score": 96
+  },
+  "paramiko/paramiko": {
+    "findings": 34,
+    "first_party": 7,
+    "first_party_rules": {
+      "EC_CRYPTO_PYTHON": 3,
+      "py-eddsa-import": 1,
+      "py-keygen-ec": 2,
+      "py-keygen-rsa": 1
+    },
+    "grade": "D",
+    "score": 59
+  },
+  "psf/requests": {
+    "findings": 15,
+    "first_party": 0,
+    "first_party_rules": {},
+    "grade": "A",
+    "score": 100
+  },
+  "rails/rails": {
+    "findings": 16,
+    "first_party": 10,
+    "first_party_rules": {
+      "ruby-weak-hash": 10
+    },
+    "grade": "B",
+    "score": 75
+  },
+  "rustls/rustls": {
+    "findings": 137,
+    "first_party": 0,
+    "first_party_rules": {},
+    "grade": "A",
+    "score": 100
+  },
+  "smallstep/certificates": {
+    "findings": 362,
+    "first_party": 30,
+    "first_party_rules": {
+      "CERT_TRUST_STORE": 2,
+      "ECDSA_CRYPTO_GO": 7,
+      "JWT_ES256": 2,
+      "RSA_CRYPTO_GO": 12,
+      "go-eddsa-import": 5,
+      "go-eddsa-sign-verify": 1,
+      "go-keygen-ecdsa": 1
+    },
+    "grade": "F",
+    "score": 15
+  },
+  "spring-projects/spring-petclinic": {
+    "findings": 0,
+    "first_party": 0,
+    "first_party_rules": {},
+    "grade": "A",
+    "score": 100
+  }
+}

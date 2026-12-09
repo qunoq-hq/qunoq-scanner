@@ -79,7 +79,13 @@ fn catalog_hit(path: &str, line: u32, pkg: &str, e: &LibEntry, evidence: &str) -
         key_size: None,
         confidence: 0.9,
         evidence: evidence.trim().chars().take(240).collect(),
-        rule_id: "DEP_CATALOG".into(),
+        // Flagged entries (deprecated, or a single broken primitive) are findings; the rest is inventory.
+        rule_id: if e.status == "ok" {
+            "DEP_CATALOG"
+        } else {
+            "DEP_FLAGGED"
+        }
+        .into(),
         snippet: String::new(),
         snippet_start: 0,
         recommendation,

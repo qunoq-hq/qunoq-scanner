@@ -64,51 +64,66 @@ pub fn scan_path(root: &Path, opts: &ScanOptions) -> Result<ScanResult, EngineEr
     let file_results: Vec<_> = entries
         .par_iter()
         .filter_map(|entry| {
-            let path = entry.path();
-            let rel = path.strip_prefix(root).unwrap_or(path);
-            let rel_s = rel.to_string_lossy().replace('\\', "/");
-            let meta = fs::metadata(path).ok()?;
-            let len = meta.len();
-            let package_db = crate::os_packages::is_package_db(&rel_s);
-            if len as usize > max && !(package_db && len <= 64 * 1024 * 1024) {
-                // Oversized files are skipped unless they are executables worth a binary inventory.
-                if opts.skip_binaries
-                    || len > crate::binary::MAX_BINARY_BYTES
-                    || !looks_executable(path)
-                {
-                    return None;
+            // One malformed file must never abort the scan: a panic in its analysis skips that file only.
+            let work = || {
+                let path = entry.path();
+                let rel = path.strip_prefix(root).unwrap_or(path);
+                let rel_s = rel.to_string_lossy().replace('\\', "/");
+                let meta = fs::metadata(path).ok()?;
+                let len = meta.len();
+                let package_db = crate::os_packages::is_package_db(&rel_s);
+                if len as usize > max && !(package_db && len <= 64 * 1024 * 1024) {
+                    // Oversized files are skipped unless they are executables worth a binary inventory.
+                    if opts.skip_binaries
+                        || len > crate::binary::MAX_BINARY_BYTES
+                        || !looks_executable(path)
+                    {
+                        return None;
+                    }
+                }
+                let bytes = fs::read(path).ok()?;
+                let hash = hex::encode(Sha256::digest(&bytes));
+                if let Some(prev) = opts.prior_hashes.get(&rel_s) {
+                    if prev == &hash {
+                        skipped.fetch_add(1, Ordering::Relaxed);
+                        return Some((rel_s, hash, Vec::new(), true));
+                    }
+                }
+                scanned.fetch_add(1, Ordering::Relaxed);
+                if crate::binary::is_executable(&bytes) {
+                    // Text rules on machine code only produce noise; binaries get their own analysis.
+                    let assets = if opts.skip_binaries {
+                        Vec::new()
+                    } else {
+                        crate::binary::analyze(&rel_s, &bytes)
+                    };
+                    return Some((rel_s, hash, assets, false));
+                }
+                let text = String::from_utf8_lossy(&bytes);
+                let mut assets = detect_in_file(&rel_s, &text);
+                assets.extend(parse_manifest(&rel_s, &text));
+                assets.extend(parse_pem(&rel_s, &text));
+                assets.extend(parse_config(&rel_s, &text));
+                assets.extend(treesitter::query(&rel_s, &text));
+                assets.extend(crate::os_packages::parse(&rel_s, &text));
+                drop_placeholder_certs(&mut assets);
+                dedupe_dependencies(&mut assets);
+                dedupe_same_line(&mut assets);
+                classify_hash_uses(&mut assets, &rel_s, &text);
+                crate::snippet::attach(&mut assets, &text);
+                Some((rel_s, hash, assets, false))
+            };
+            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)) {
+                Ok(r) => r,
+                Err(_) => {
+                    eprintln!(
+                        "qunoq: skipped {} after an internal error; please report it at {}",
+                        entry.path().display(),
+                        crate::ISSUES_URL
+                    );
+                    None
                 }
             }
-            let bytes = fs::read(path).ok()?;
-            let hash = hex::encode(Sha256::digest(&bytes));
-            if let Some(prev) = opts.prior_hashes.get(&rel_s) {
-                if prev == &hash {
-                    skipped.fetch_add(1, Ordering::Relaxed);
-                    return Some((rel_s, hash, Vec::new(), true));
-                }
-            }
-            scanned.fetch_add(1, Ordering::Relaxed);
-            if crate::binary::is_executable(&bytes) {
-                // Text rules on machine code only produce noise; binaries get their own analysis.
-                let assets = if opts.skip_binaries {
-                    Vec::new()
-                } else {
-                    crate::binary::analyze(&rel_s, &bytes)
-                };
-                return Some((rel_s, hash, assets, false));
-            }
-            let text = String::from_utf8_lossy(&bytes);
-            let mut assets = detect_in_file(&rel_s, &text);
-            assets.extend(parse_manifest(&rel_s, &text));
-            assets.extend(parse_pem(&rel_s, &text));
-            assets.extend(parse_config(&rel_s, &text));
-            assets.extend(treesitter::query(&rel_s, &text));
-            assets.extend(crate::os_packages::parse(&rel_s, &text));
-            drop_placeholder_certs(&mut assets);
-            dedupe_dependencies(&mut assets);
-            dedupe_same_line(&mut assets);
-            crate::snippet::attach(&mut assets, &text);
-            Some((rel_s, hash, assets, false))
         })
         .collect();
 
@@ -143,6 +158,28 @@ pub fn scan_path(root: &Path, opts: &ScanOptions) -> Result<ScanResult, EngineEr
     })
 }
 
+/// Label each MD5/SHA-1 call in code with what it is used for (see `usage.rs`).
+fn classify_hash_uses(assets: &mut [crate::model::CryptoAsset], path: &str, text: &str) {
+    if !assets
+        .iter()
+        .any(|a| crate::usage::is_weak_hash(&a.algorithm))
+    {
+        return;
+    }
+    let lines: Vec<&str> = text.lines().collect();
+    for a in assets.iter_mut() {
+        let code = matches!(a.asset_type.as_str(), "code_pattern" | "treesitter");
+        if !code || !crate::usage::is_weak_hash(&a.algorithm) {
+            continue;
+        }
+        if let Some(line) = a.line.filter(|l| *l > 0) {
+            a.purpose = crate::usage::classify(path, &lines, line as usize - 1)
+                .purpose()
+                .into();
+        }
+    }
+}
+
 /// Turn assets into findings: quantum-vulnerable and classically broken uses, ranked by priority.
 pub fn findings_for(assets: &[crate::model::CryptoAsset]) -> Vec<Finding> {
     assets
@@ -150,7 +187,12 @@ pub fn findings_for(assets: &[crate::model::CryptoAsset]) -> Vec<Finding> {
         // Classically broken primitives (MD5, RC4, ECB, old TLS ...) are posture "Investigate"
         // but still deserve a finding: they are exploitable without a quantum computer.
         .filter(|a| {
-            a.confidence >= 0.75
+            // A library in a manifest says nothing about which algorithms the code uses; the code findings do.
+            // Only libraries flagged in the catalog (deprecated, or a single broken primitive) are findings.
+            !(a.asset_type == "dependency" && a.rule_id != "DEP_FLAGGED")
+                // Cache keys, ETags, checksums: inventory, not a weakness.
+                && a.purpose != crate::usage::PURPOSE_NON_SECURITY
+                && a.confidence >= 0.75
                 && (a.quantum_posture == "Vulnerable"
                     || (a.quantum_posture == "Investigate" && is_classically_broken(&a.algorithm))
                     || a.rule_id.ends_with("EOL_CRYPTO_LIB"))
@@ -176,9 +218,14 @@ pub fn findings_for(assets: &[crate::model::CryptoAsset]) -> Vec<Finding> {
                 } else if a.rule_id.ends_with("EOL_CRYPTO_LIB") {
                     // An unpatched library is a real risk today, but one upgrade fixes every use of it.
                     Severity::Medium
-                } else if matches!(a.algorithm.as_str(), "MD5" | "MD4" | "SHA-1" | "SHA1") {
+                } else if crate::usage::is_weak_hash(&a.algorithm) {
                     // Broken hashes are weak today but not quantum-breakable; they rank below RSA and ECC.
-                    Severity::Medium
+                    // A use the code doesn't tie to security is reported, but low.
+                    if a.purpose == crate::usage::PURPOSE_UNKNOWN {
+                        Severity::Low
+                    } else {
+                        Severity::Medium
+                    }
                 } else {
                     match prio.as_ref().map(|p| p.tier.as_str()) {
                         Some("Critical") => Severity::Critical,

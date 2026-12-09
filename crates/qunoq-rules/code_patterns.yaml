@@ -74,13 +74,11 @@ rules:
     severity: high
     confidence: 0.85
     patterns:
-      - 'from\s+cryptography\.hazmat\.primitives\.asymmetric\s+import\s+ec'
-      - 'ec\.generate_private_key\s*\('
-      - 'ec\.SECP256R1'
-      - 'ec\.SECP384R1'
-      - 'ec\.SECP521R1'
-      - 'ECDSA'
-      - 'ECDH'
+      # API calls only: the words ECDSA/ECDH alone also appear in docstrings, constants and PQC hybrids.
+      - 'from\s+cryptography\.hazmat\.primitives\.asymmetric\s+import\s+(?:[\w, ]*\b)?ec\b'
+      - '\bec\.(?:generate_private_key|derive_private_key|ECDSA|ECDH|EllipticCurvePublicKey|EllipticCurvePrivateKey)\b'
+      - '\bec\.(?:SECP\d+[RK]1|BrainpoolP\d+R1)\s*\('
+      - 'from\s+ecdsa\s+import|\becdsa\.(?:SigningKey|VerifyingKey)\b'
     file_patterns:
       - '\.py$'
     recommendation: >

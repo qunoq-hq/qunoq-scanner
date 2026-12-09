@@ -125,13 +125,17 @@ pub fn text_scan(r: &ScanReport, st: Style, all: bool) -> String {
     parts.push(format!("{} high", c.high));
     parts.push(format!("{} medium", c.medium));
     parts.push(format!("{} low", c.low));
-    let extra = if s.non_source > 0 {
-        st.dim(&format!(
-            "   ({} in tests or vendored code, weighted lower)",
-            s.non_source
-        ))
-    } else {
+    let mut notes = Vec::new();
+    if s.in_tests > 0 {
+        notes.push(format!("{} in tests, not graded", s.in_tests));
+    }
+    if s.in_vendor > 0 {
+        notes.push(format!("{} in vendored code, weighted lower", s.in_vendor));
+    }
+    let extra = if notes.is_empty() {
         String::new()
+    } else {
+        st.dim(&format!("   ({})", notes.join("; ")))
     };
     let _ = writeln!(
         o,
@@ -661,6 +665,8 @@ pub fn scan_view(r: &ScanReport) -> Value {
         "score": s.score,
         "counts": s.counts,
         "nonSource": s.non_source,
+        "inTests": s.in_tests,
+        "inVendor": s.in_vendor,
         "posture": s.posture,
         "gate": { "failOn": r.gate.fail_on.label(), "allPaths": r.gate.all_paths, "blocking": r.gate.blocking, "failed": r.gate.failed(), "policy": r.gate.policy },
         "topFixes": s.top_fixes.iter().map(|f| json!({ "algorithm": f.algorithm, "findings": f.findings, "scoreAfter": f.score_after, "lift": f.lift })).collect::<Vec<_>>(),

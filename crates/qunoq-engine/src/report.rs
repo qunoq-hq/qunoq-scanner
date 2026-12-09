@@ -9,8 +9,11 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::OnceLock;
 
-/// Findings in tests, examples and vendored code count for a quarter in the grade.
-pub const NON_SOURCE_WEIGHT: f64 = 0.25;
+/// Vendored code ships with the product, so its findings count, but for a quarter: you fix them by upgrading,
+/// not by changing your own code.
+pub const VENDOR_WEIGHT: f64 = 0.25;
+/// Tests, examples, fixtures and docs don't ship. Their findings are listed but don't move the grade.
+pub const TEST_WEIGHT: f64 = 0.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -33,7 +36,7 @@ impl PathKind {
 fn vendor_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(^|/)(vendor|vendored|node_modules|bower_components|third[_-]?party|3rd[_-]?party|external|externals|deps|libs|pods|carthage|site-packages|dist-packages|\.venv|venv|[^/]+-sdk)/|(^|/)[a-z][\w.]*-v?\d+\.\d+(\.\d+)?/")
+        Regex::new(r"(^|/)(vendor|vendored|node_modules|bower_components|third[_-]?party|3rd[_-]?party|external|externals|deps|libs|pods|carthage|site-packages|dist-packages|\.venv|venv|[^/]*upstream|[^/]+-sdk)/|(^|/)[a-z][\w.]*-v?\d+\.\d+(\.\d+)?/")
             .unwrap()
     })
 }
@@ -41,8 +44,22 @@ fn vendor_re() -> &'static Regex {
 fn test_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(^|/)(tests?|__tests__|spec|specs|e2e|fixtures?|testdata|examples?|samples?)/|[._-](test|spec)\.[a-z]+$")
+        Regex::new(concat!(
+            r"(^|/)(tests?|__tests__|spec|specs|e2e|it|fixtures?|testdata|test[-_]?data|testing|testutils?|",
+            r"test[-_]?(ca|certs?|keys?|vectors?|utils?|support|resources|helpers?|files|assets)|",
+            r"mocks?|__mocks__|stubs?|benches|benchmarks?|bogo|examples?|samples?|demos?|docs?|documentation)/",
+            // a_test.go, a.test.ts, a.spec.js, a.tests.js, test_a.py, conftest.py
+            r"|[._-](test|tests|spec|specs)\.[a-z]+$|(^|/)test_[^/]*\.py$|(^|/)conftest\.py$",
+        ))
             .unwrap()
+    })
+}
+
+/// `CacheStoreTest.php`, `RsaKeyTests.java`: a capital T, so `latest.java` stays source.
+fn camel_test_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"[a-z0-9]Tests?\.(java|kt|scala|groovy|cs|swift|php|m)$").unwrap()
     })
 }
 
@@ -51,7 +68,7 @@ pub fn path_kind(path: &str) -> PathKind {
     let p = path.to_ascii_lowercase();
     if vendor_re().is_match(&p) {
         PathKind::Vendor
-    } else if test_re().is_match(&p) {
+    } else if test_re().is_match(&p) || camel_test_re().is_match(path) {
         PathKind::Test
     } else {
         PathKind::Source
@@ -128,7 +145,10 @@ pub struct Summary {
     pub score: u8,
     pub counts: Counts,
     /// Findings outside first-party source (tests, examples, vendored code).
+    /// Findings outside first-party code (`in_tests + in_vendor`).
     pub non_source: usize,
+    pub in_tests: usize,
+    pub in_vendor: usize,
     pub posture: Posture,
     pub inventory: Vec<InventoryRow>,
     pub top_fixes: Vec<TopFix>,
@@ -187,18 +207,21 @@ pub fn summarize(result: &ScanResult, findings: &[Finding]) -> Summary {
     let rows = rows(result, findings);
     let mut counts = Counts::default();
     let mut weighted = [0f64; 4];
-    let mut non_source = 0;
+    let (mut in_tests, mut in_vendor) = (0, 0);
     let mut by_algo: BTreeMap<String, ([f64; 4], usize)> = BTreeMap::new();
     for r in &rows {
         counts.add(r.finding.severity);
-        let w = if r.kind == PathKind::Source {
-            1.0
-        } else {
-            NON_SOURCE_WEIGHT
+        let w = match r.kind {
+            PathKind::Source => 1.0,
+            PathKind::Vendor => {
+                in_vendor += 1;
+                VENDOR_WEIGHT
+            }
+            PathKind::Test => {
+                in_tests += 1;
+                TEST_WEIGHT
+            }
         };
-        if r.kind != PathKind::Source {
-            non_source += 1;
-        }
         let i = (sev_rank(r.finding.severity) as usize).min(3);
         weighted[i] += w;
         let e = by_algo.entry(r.asset.algorithm.clone()).or_default();
@@ -281,7 +304,9 @@ pub fn summarize(result: &ScanResult, findings: &[Finding]) -> Summary {
         grade: letter(score).into(),
         score,
         counts,
-        non_source,
+        non_source: in_tests + in_vendor,
+        in_tests,
+        in_vendor,
         posture,
         inventory,
         top_fixes,
@@ -297,6 +322,32 @@ mod tests {
         assert_eq!(path_kind("src/main.go"), PathKind::Source);
         assert_eq!(path_kind("src/tests/a.py"), PathKind::Test);
         assert_eq!(path_kind("pkg/a_test.go"), PathKind::Test);
+        for p in [
+            "test-ca/rsa-2048/end.cert",
+            "bogo/keys/key.pem",
+            "test/schema.tests.js",
+            "tests/test_pkey.py",
+            "src/conftest.py",
+            "src/test/java/io/jsonwebtoken/RsaTest.java",
+            "lib/Cache/CacheFileStoreTest.php",
+            "pkg/testutil/certs.go",
+            "internal/mocks/signer.go",
+            "docs/guide/example.py",
+        ] {
+            assert_eq!(path_kind(p), PathKind::Test, "{p}");
+        }
+        for p in [
+            "src/latest.java",
+            "src/contest.py",
+            "src/attestation.go",
+            "src/testimonial.rb",
+        ] {
+            assert_eq!(path_kind(p), PathKind::Source, "{p}");
+        }
+        assert_eq!(
+            path_kind("scripts/copy_from_upstream/faest/api.h"),
+            PathKind::Vendor
+        );
         assert_eq!(path_kind("node_modules/x/index.js"), PathKind::Vendor);
         assert_eq!(
             path_kind("usr/lib/python3/site-packages/x.py"),

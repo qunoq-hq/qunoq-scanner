@@ -24,6 +24,13 @@ cargo fmt --all
 ./target/debug/qunoq scan corpus
 ```
 
+Before changing a rule, run the real-world benchmark (17 public repositories at pinned commits). It fails if
+findings in real code change, so you can review the difference:
+
+```bash
+cargo build --release && python3 benchmarks/run.py --check
+```
+
 ### The HTML report
 
 The HTML report lives in `ui/`: a small React app built with Tailwind CSS and [shadcn/ui](https://ui.shadcn.com).

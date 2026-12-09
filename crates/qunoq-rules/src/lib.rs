@@ -49,6 +49,13 @@ pub struct RawRule {
     pub patterns: Vec<String>,
     #[serde(default)]
     pub file_patterns: Vec<String>,
+    /// File-level context: the rule only applies to files where one of these also matches
+    /// (e.g. `sodium` for a libsodium call whose name other libraries share).
+    #[serde(default)]
+    pub requires: Vec<String>,
+    /// A matching line is skipped when one of these also matches it (e.g. `usedforsecurity=False`).
+    #[serde(default)]
+    pub not_patterns: Vec<String>,
     #[serde(default)]
     pub recommendation: String,
     #[serde(default)]
@@ -91,6 +98,8 @@ pub struct CompiledRule {
     pub patterns: Vec<Regex>,
     pub literals: Vec<String>,
     pub file_patterns: Vec<Regex>,
+    pub requires: Vec<Regex>,
+    pub not_patterns: Vec<Regex>,
     pub recommendation: String,
     pub extract_key_info: bool,
     pub algorithm_group: Option<String>,
@@ -106,6 +115,8 @@ pub struct CompiledRule {
     /// Sound per-rule literal gate: every match of any pattern starts with one of these.
     /// `None` when no such literal set exists, in which case the rule always runs.
     pub gate: Option<AhoCorasick>,
+    /// The literals behind `gate`, so the engine can check every rule in one pass over a file.
+    pub gate_literals: Option<Vec<Vec<u8>>>,
 }
 
 impl CompiledRule {
@@ -121,6 +132,16 @@ impl CompiledRule {
             Some(g) => g.is_match(text),
             None => true,
         }
+    }
+
+    /// Does the file give the context this rule needs (see `requires`)?
+    pub fn context_ok(&self, text: &str) -> bool {
+        self.requires.is_empty() || self.requires.iter().any(|re| re.is_match(text))
+    }
+
+    /// Is this matching line excluded by a `not_patterns` entry?
+    pub fn line_excluded(&self, line: &str) -> bool {
+        self.not_patterns.iter().any(|re| re.is_match(line))
     }
 
     pub fn matches_path(&self, path: &str) -> bool {
@@ -144,21 +165,25 @@ fn compile(raw: RawRule) -> Result<CompiledRule, RuleError> {
         })?;
         patterns.push(re);
     }
-    let file_patterns = raw
-        .file_patterns
-        .iter()
-        .map(|p| {
-            Regex::new(p).map_err(|e| RuleError::Regex {
-                id: raw.id.clone(),
-                reason: e.to_string(),
+    let regexes = |list: &[String]| {
+        list.iter()
+            .map(|p| {
+                Regex::new(p).map_err(|e| RuleError::Regex {
+                    id: raw.id.clone(),
+                    reason: e.to_string(),
+                })
             })
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    let gate = if raw.posture.is_some() {
-        build_gate(&raw.patterns)
-    } else {
-        None
+            .collect::<Result<Vec<_>, _>>()
     };
+    let file_patterns = regexes(&raw.file_patterns)?;
+    let requires = regexes(&raw.requires)?;
+    let not_patterns = regexes(&raw.not_patterns)?;
+    // Every rule gets a sound literal gate when one exists; legacy rules without one fall back to the
+    // global prefilter in the engine.
+    let gate_literals = gate_literals(&raw.patterns);
+    let gate = gate_literals
+        .as_ref()
+        .and_then(|l| AhoCorasick::new(l).ok());
     let recommendation = if raw.recommendation.trim().is_empty() {
         raw.remediation_id
             .as_deref()
@@ -182,6 +207,8 @@ fn compile(raw: RawRule) -> Result<CompiledRule, RuleError> {
         patterns,
         literals,
         file_patterns,
+        requires,
+        not_patterns,
         recommendation,
         extract_key_info: raw.extract_key_info,
         algorithm_group: raw.algorithm_group,
@@ -195,12 +222,14 @@ fn compile(raw: RawRule) -> Result<CompiledRule, RuleError> {
         languages: raw.languages,
         refs: raw.refs,
         gate,
+        gate_literals,
     })
 }
 
 /// Required-prefix literals for a pattern set, via regex-syntax's literal extractor.
 /// Returns `None` if any pattern can match without a known prefix (so the gate would be unsound).
-fn build_gate(patterns: &[String]) -> Option<AhoCorasick> {
+/// Literals such that every match of any pattern contains one of them, or `None` if no such set exists.
+fn gate_literals(patterns: &[String]) -> Option<Vec<Vec<u8>>> {
     let mut lits: Vec<Vec<u8>> = Vec::new();
     for p in patterns {
         let hir = regex_syntax::parse(p).ok()?;
@@ -211,7 +240,7 @@ fn build_gate(patterns: &[String]) -> Option<AhoCorasick> {
         }
         lits.extend(found.iter().map(|l| l.as_bytes().to_vec()));
     }
-    AhoCorasick::new(lits).ok()
+    Some(lits)
 }
 
 /// Pull a long alphanumeric literal out of a regex for the Aho-Corasick prefilter.
@@ -285,11 +314,12 @@ mod tests {
 
     #[test]
     fn gate_is_sound_for_alternations_and_anchors() {
-        let g = build_gate(&["ssh-rsa|ssh-ed25519".to_string()]).unwrap();
+        let g =
+            AhoCorasick::new(gate_literals(&["ssh-rsa|ssh-ed25519".to_string()]).unwrap()).unwrap();
         assert!(g.is_match("x ssh-rsa y"));
         assert!(g.is_match("x ssh-ed25519 y"));
-        assert!(build_gate(&["(?:^|\\s)(ssh-rsa)".to_string()]).is_none());
-        assert!(build_gate(&["\\w+".to_string()]).is_none());
+        assert!(gate_literals(&["(?:^|\\s)(ssh-rsa)".to_string()]).is_none());
+        assert!(gate_literals(&["\\w+".to_string()]).is_none());
     }
 
     #[test]

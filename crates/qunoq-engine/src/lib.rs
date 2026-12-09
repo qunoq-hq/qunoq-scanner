@@ -3,6 +3,9 @@
 //! Pipeline: ignore-walk → Aho-Corasick prefilter → regex rules → manifest and OS package
 //! parsers → x509 / config detectors → binary analysis → normalized [`CryptoAsset`] records.
 
+/// Where users report bugs.
+pub const ISSUES_URL: &str = "https://github.com/qunoq-hq/qunoq-scanner/issues";
+
 pub mod binary;
 pub mod deps;
 pub mod detect;
@@ -16,6 +19,7 @@ pub mod scan;
 pub mod score;
 pub mod snippet;
 pub mod treesitter;
+pub mod usage;
 
 pub use model::{CryptoAsset, Finding, ScanOptions, ScanResult, Severity};
 pub use scan::{findings_for, scan_path};

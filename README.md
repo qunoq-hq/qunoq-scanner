@@ -20,7 +20,7 @@ $ qunoq scan .
  Scanned  1,284 files in 0.6s, 37 crypto assets found
 
   C   68/100 quantum readiness
- Findings  0 critical · 3 high · 2 medium · 1 low   (2 in tests or vendored code, weighted lower)
+ Findings  0 critical · 3 high · 2 medium · 1 low   (2 in tests, not graded)
 
  Findings
   HIGH     RSA-2048               Key exchange       src/tls/client.go:42
@@ -189,7 +189,7 @@ payload. A failed upload prints a warning and never changes the build result. Fu
 
 Each finding has a severity from its algorithm, its use (key exchange, signatures, encryption, hashing) and how
 exposed it is. The readiness score is `100 × e^(−penalty / 60)`, where critical findings weigh 12, high 6,
-medium 2.5 and low 0.5. Findings in tests, examples and vendored code weigh a quarter. Grades: A 90+, B 75+,
+medium 2.5 and low 0.5. Findings in tests and examples don't count; vendored code weighs a quarter. Grades: A 90+, B 75+,
 C 60+, D 40+, F below 40. These are the same grades as the free scan on qunoq.com. Endpoint grades start at
 100 and subtract 25, 12 or 5 per high, medium or low issue. Details: [docs/scoring.md](docs/scoring.md).
 

@@ -58,6 +58,123 @@ pub fn is_comment_line(line: &str) -> bool {
             && !t.starts_with("#!"))
 }
 
+/// Which lines sit inside a block comment (`/* ... */`), a Python docstring or a Ruby `=begin` block.
+/// Those name algorithms ("ECDSA keys", "uses RSA by default") without using them. Single-line comments are
+/// handled by `is_comment_line`. A block only opens if it also closes later in the file, so a stray `/*` in a
+/// string can never hide the rest of the file.
+pub fn block_comment_lines(path: &str, text: &str) -> Vec<bool> {
+    let ext = path.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    let c_like = matches!(
+        ext.as_str(),
+        "c" | "h"
+            | "cc"
+            | "cpp"
+            | "cxx"
+            | "hpp"
+            | "hh"
+            | "hxx"
+            | "java"
+            | "kt"
+            | "kts"
+            | "scala"
+            | "groovy"
+            | "js"
+            | "jsx"
+            | "mjs"
+            | "cjs"
+            | "ts"
+            | "tsx"
+            | "mts"
+            | "cts"
+            | "go"
+            | "rs"
+            | "cs"
+            | "swift"
+            | "php"
+            | "m"
+            | "mm"
+            | "dart"
+    );
+    let python = matches!(ext.as_str(), "py" | "pyi");
+    let ruby = ext == "rb";
+    if !c_like && !python && !ruby {
+        return Vec::new();
+    }
+    const TRIPLE_DQ: &str = "\"\"\"";
+    const TRIPLE_SQ: &str = "'''";
+    let mut mask = Vec::new();
+    let mut offset = 0usize;
+    // What closes the block we are in, if any.
+    let mut closer: Option<&'static str> = None;
+    for line in text.lines() {
+        let line_end = (offset + line.len()).min(text.len());
+        let after = &text[line_end..];
+        let t = line.trim_start();
+        let mut masked = false;
+        if let Some(end) = closer {
+            masked = true;
+            let closed = if end == "=end" {
+                t.starts_with("=end")
+            } else {
+                line.contains(end)
+            };
+            if closed {
+                closer = None;
+            }
+        } else if c_like {
+            if let Some(start) = find_outside_quotes(line, "/*") {
+                if !line[start + 2..].contains("*/") && after.contains("*/") {
+                    closer = Some("*/");
+                }
+                masked = t.starts_with("/*");
+            }
+        } else if python {
+            let body = t.trim_start_matches(['r', 'R', 'b', 'B', 'u', 'U', 'f', 'F']);
+            for delim in [TRIPLE_DQ, TRIPLE_SQ] {
+                if let Some(start) = find_outside_quotes(line, delim) {
+                    let n = line[start..].matches(delim).count();
+                    if n % 2 == 1 && after.contains(delim) {
+                        closer = Some(delim);
+                    }
+                    masked = body.starts_with(delim);
+                    break;
+                }
+            }
+        } else if ruby && t.starts_with("=begin") {
+            masked = true;
+            closer = Some("=end");
+        }
+        mask.push(masked);
+        // `lines()` strips "\n" or "\r\n".
+        offset = line_end
+            + if text[line_end..].starts_with("\r\n") {
+                2
+            } else {
+                1
+            };
+    }
+    mask
+}
+
+/// First position of `needle` that is not inside a "..." / '...' / `...` string on this line.
+/// A triple quote is never "inside" a string for this purpose: it opens one.
+fn find_outside_quotes(line: &str, needle: &str) -> Option<usize> {
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
+    for (i, ch) in line.char_indices() {
+        match quote {
+            Some(_) if escaped => escaped = false,
+            Some(_) if ch == '\\' => escaped = true,
+            Some(q) if ch == q => quote = None,
+            Some(_) => {}
+            None if line[i..].starts_with(needle) => return Some(i),
+            None if matches!(ch, '"' | '\'' | '`') => quote = Some(ch),
+            None => {}
+        }
+    }
+    None
+}
+
 /// `ECDSA_WITH_SHA1 = ObjectIdentifier(...)`, `ECDSA = 3`: constant tables and enums name algorithms without using them.
 static CONST_DECL: Lazy<Regex> = Lazy::new(|| {
     Regex::new(
@@ -73,6 +190,31 @@ static OWN_PROJECT_NAME: Lazy<Regex> = Lazy::new(|| {
 
 static SIZE_TOKEN: Lazy<Regex> = Lazy::new(|| Regex::new(r"\b(1024|2048|3072|4096)\b").unwrap());
 
+/// One automaton over every rule's gate literals, so a file is searched once instead of once per rule.
+/// `owner[pattern]` is the rule that literal belongs to.
+static RULE_GATES: Lazy<(AhoCorasick, Vec<usize>)> = Lazy::new(|| {
+    let mut lits: Vec<Vec<u8>> = Vec::new();
+    let mut owner = Vec::new();
+    for (i, r) in RULES.iter().enumerate() {
+        for l in r.gate_literals.iter().flatten() {
+            lits.push(l.clone());
+            owner.push(i);
+        }
+    }
+    (AhoCorasick::new(lits).expect("rule gate literals"), owner)
+});
+
+/// For each rule (by index in `RULES`): does the text contain one of its gate literals?
+/// Same answer as `rule.gate.is_match(text)` for every rule, in a single pass.
+fn gate_hits(text: &str) -> Vec<bool> {
+    let (ac, owner) = &*RULE_GATES;
+    let mut hit = vec![false; RULES.len()];
+    for m in ac.find_overlapping_iter(text) {
+        hit[owner[m.pattern().as_usize()]] = true;
+    }
+    hit
+}
+
 pub fn prefilter_hit(bytes: &[u8]) -> bool {
     PREFILTER.is_match(bytes)
 }
@@ -81,19 +223,34 @@ pub fn detect_in_file(path: &str, text: &str) -> Vec<CryptoAsset> {
     // Legacy rules share the global prefilter; extended rules are gated individually
     // (see `CompiledRule::may_match`), so a file can skip the former and still hit the latter.
     let legacy_ok = prefilter_hit(text.as_bytes()) || path_looks_crypto(path);
+    let hits = gate_hits(text);
+    // Computed on first use: most files never get as far as a matching line.
+    let blocks_cell = std::cell::OnceCell::new();
+    let blocks = || blocks_cell.get_or_init(|| block_comment_lines(path, text));
+    let in_block = |i: usize| blocks().get(i).copied().unwrap_or(false);
     let mut out = Vec::new();
-    for rule in RULES.iter() {
+    for (idx, rule) in RULES.iter().enumerate() {
+        let gate_ok = rule.gate.is_none() || hits[idx];
         if rule.is_extended() {
-            if !matches_path(rule, path) || !rule.may_match(text) {
+            if !gate_ok || !matches_path(rule, path) || !rule.context_ok(text) {
                 continue;
             }
-            detect_extended(rule, path, text, &mut out);
+            detect_extended(rule, path, text, &in_block, &mut out);
             continue;
         }
-        if !legacy_ok {
+        // The rule's own gate is sound (every match contains one of its literals). The global prefilter is a
+        // heuristic, so it is only the fallback for rules whose patterns yield no gate.
+        let may_run = match &rule.gate {
+            Some(_) => hits[idx],
+            None => legacy_ok,
+        };
+        if !may_run {
             continue;
         }
         if !rule.file_patterns.is_empty() && !matches_path(rule, path) {
+            continue;
+        }
+        if !rule.context_ok(text) {
             continue;
         }
         // PEM keys and certificates are read by the parser (parse.rs), which knows the real algorithm and line.
@@ -120,8 +277,10 @@ pub fn detect_in_file(path: &str, text: &str) -> Vec<CryptoAsset> {
             if is_comment_line(line) || CONST_DECL.is_match(line) || own_module_line(line) {
                 continue;
             }
-            if let Some(pat) = rule.patterns.iter().find(|p| p.is_match(line)) {
-                let _ = pat;
+            if rule.patterns.iter().any(|p| p.is_match(line))
+                && !rule.line_excluded(line)
+                && !in_block(i)
+            {
                 let algo = infer_algorithm(rule, line);
                 let key_size = KEY_SIZE
                     .captures(line)
@@ -142,7 +301,13 @@ pub fn detect_in_file(path: &str, text: &str) -> Vec<CryptoAsset> {
     out
 }
 
-fn detect_extended(rule: &CompiledRule, path: &str, text: &str, out: &mut Vec<CryptoAsset>) {
+fn detect_extended(
+    rule: &CompiledRule,
+    path: &str,
+    text: &str,
+    in_block: &dyn Fn(usize) -> bool,
+    out: &mut Vec<CryptoAsset>,
+) {
     for (i, line) in text.lines().enumerate() {
         if is_comment_line(line) {
             continue;
@@ -150,6 +315,12 @@ fn detect_extended(rule: &CompiledRule, path: &str, text: &str, out: &mut Vec<Cr
         let Some(re) = rule.patterns.iter().find(|p| p.is_match(line)) else {
             continue;
         };
+        if in_block(i) {
+            continue;
+        }
+        if rule.line_excluded(line) {
+            continue;
+        }
         let caps = re.captures(line);
         let group = |name: &Option<String>| {
             let name = name.as_deref()?;
@@ -383,6 +554,71 @@ fn infer_purpose(line: &str) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn combined_gate_agrees_with_each_rule_gate() {
+        let samples = [
+            "KeyPairGenerator.getInstance(\"RSA\")",
+            "import hashlib\nhashlib.md5(b)\n",
+            "ssh-ed25519 AAAA\nssh-rsa AAAA",
+            "crypto_sign_keypair(pk, sk); EVP_aes_128_ecb();",
+            "nothing to see here",
+            "MLKEM768 X25519MLKEM768 ml_kem ML-DSA-65",
+        ];
+        for text in samples {
+            let hits = gate_hits(text);
+            for (i, r) in RULES.iter().enumerate() {
+                if let Some(g) = &r.gate {
+                    assert_eq!(hits[i], g.is_match(text), "{} on {text:?}", r.id);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn block_comments_and_docstrings_are_masked() {
+        let py = "def f():\n    \"\"\"\n    Uses ECDSA keys.\n    \"\"\"\n    return ec.generate_private_key(c)\n";
+        assert_eq!(
+            block_comment_lines("a.py", py),
+            vec![false, true, true, true, false]
+        );
+        let one = "\"\"\"ECDH key exchange.\"\"\"\nx = 1\n";
+        assert_eq!(block_comment_lines("a.py", one), vec![true, false]);
+        let c = "int a; /* RSA\n still RSA\n */ int b;\nRSA_new();\n";
+        assert_eq!(
+            block_comment_lines("a.c", c),
+            vec![false, true, true, false]
+        );
+        let crlf = "/* RSA\r\n */\r\nRSA_new();\r\n";
+        assert_eq!(block_comment_lines("a.c", crlf), vec![true, true, false]);
+        // A glob in a string is not a comment, and an unclosed /* never hides the rest of the file.
+        let js = "const g = \"src/**/*.js\";\ncrypto.generateKeyPairSync('rsa');\n";
+        assert_eq!(block_comment_lines("a.js", js), vec![false, false]);
+        let open = "x(); /* never closed\nRSA_new();\n";
+        assert_eq!(block_comment_lines("a.c", open), vec![false, false]);
+        let rb = "=begin\nOpenSSL::PKey::RSA.new(2048)\n=end\nOpenSSL::PKey::RSA.new(2048)\n";
+        assert_eq!(
+            block_comment_lines("a.rb", rb),
+            vec![true, true, true, false]
+        );
+        assert!(block_comment_lines("a.yaml", "/* x */").is_empty());
+        // Non-ASCII text before, inside and after quotes and comment markers.
+        let uni = "// © 2024 — “quoted” ’s\nlet s = \"é\\\"/*\"; /* ü\n ← */\nx();\n";
+        assert_eq!(
+            block_comment_lines("a.rs", uni),
+            vec![false, false, true, false]
+        );
+    }
+
+    #[test]
+    fn docstring_mentions_are_not_findings() {
+        let py = "\"\"\"\nEphemeral Elliptic Curve Diffie-Hellman (ECDH) key exchange\n\"\"\"\nimport os\n";
+        assert!(detect_in_file("paramiko/kex_ecdh_nist.py", py).is_empty());
+        let consts = "_MSG_KEXECDH_INIT, _MSG_KEXECDH_REPLY = range(30, 32)\n";
+        assert!(detect_in_file("paramiko/kex_curve25519.py", consts).is_empty());
+        let real = "from cryptography.hazmat.primitives.asymmetric import ec\nk = ec.generate_private_key(ec.SECP256R1())\n";
+        assert!(!detect_in_file("app/keys.py", real).is_empty());
+    }
 
     #[test]
     fn php_openssl_phpseclib_and_jwt_are_detected_and_hmac_is_not() {
