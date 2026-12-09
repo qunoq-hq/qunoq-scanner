@@ -123,6 +123,9 @@ pub struct ScanResult {
     /// Every dependency the manifests declare (direct dependencies; lockfiles are not read).
     #[serde(default)]
     pub dependencies: Vec<Dependency>,
+    /// How packages reach each cryptography library, from committed lockfiles (see `graph`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dependency_graph: Option<crate::graph::DependencyGraph>,
 }
 
 /// A dependency declared in a manifest such as package.json, go.mod or Cargo.toml.

@@ -211,3 +211,56 @@ fn the_schema_rejects_the_old_output() {
     let old = r#"{"bomFormat":"CycloneDX","specVersion":"1.6","version":1,"components":[{"type":"cryptographic-asset","name":"RSA","cryptoProperties":{"assetType":"code_pattern","algorithmProperties":{"primitive":"Key exchange"}}}]}"#;
     assert_eq!(schema_errors(old).len(), 2);
 }
+
+/// Lockfiles add library components, a dependencies graph and compositions, all of which must validate.
+#[test]
+fn dependency_graph_validates() {
+    let dir = tempfile::tempdir().unwrap();
+    let w = |p: &str, t: &str| {
+        let f = dir.path().join(p);
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(f, t).unwrap();
+    };
+    w(
+        "package-lock.json",
+        r#"{ "lockfileVersion": 3, "packages": {
+            "": { "name": "app", "dependencies": { "@panva/hkdf": "1", "express-jwt": "8" } },
+            "node_modules/@panva/hkdf": { "version": "1.1.1" },
+            "node_modules/express-jwt": { "version": "8.4.1", "dependencies": { "jsonwebtoken": "9" } },
+            "node_modules/jsonwebtoken": { "version": "9.0.2" } } }"#,
+    );
+    w(
+        "package.json",
+        r#"{ "dependencies": { "@panva/hkdf": "^1", "express-jwt": "^8" } }"#,
+    );
+    w("py/requirements.txt", "cryptography>=42\n");
+    let r = scan_path(dir.path(), &ScanOptions::default()).unwrap();
+    let g = r.dependency_graph.as_ref().expect("graph");
+    assert!(g
+        .crypto_paths
+        .iter()
+        .any(|c| c.target == "pkg:npm/jsonwebtoken@9.0.2"));
+    let cbom = to_cbom(&r).unwrap();
+    let errors = schema_errors(&cbom);
+    assert!(errors.is_empty(), "{errors:#?}");
+    let v: Value = serde_json::from_str(&cbom).unwrap();
+    let deps = v["dependencies"].as_array().unwrap();
+    let of = |id: &str| deps.iter().find(|d| d["ref"] == id).cloned();
+    assert_eq!(
+        of("pkg:npm/express-jwt@8.4.1").unwrap()["dependsOn"][0],
+        "pkg:npm/jsonwebtoken@9.0.2"
+    );
+    // A leaf of a complete lockfile has no dependencies; a direct-only manifest's package is unknown.
+    assert_eq!(
+        of("pkg:npm/jsonwebtoken@9.0.2").unwrap()["dependsOn"],
+        serde_json::json!([])
+    );
+    assert!(of("pkg:pypi/cryptography").is_none());
+    let aggregates: Vec<&str> = v["compositions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["aggregate"].as_str().unwrap())
+        .collect();
+    assert_eq!(aggregates, ["complete", "incomplete"]);
+}

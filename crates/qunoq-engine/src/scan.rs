@@ -87,6 +87,7 @@ pub fn scan_path(root: &Path, opts: &ScanOptions) -> Result<ScanResult, EngineEr
     let skipped = AtomicUsize::new(0);
     let not_read = std::sync::Mutex::new(links);
     let deps_found = std::sync::Mutex::new(Vec::new());
+    let graph_files = std::sync::Mutex::new(Vec::new());
     let note = |path: &str, reason: String| {
         if let Ok(mut v) = not_read.lock() {
             v.push(NotRead {
@@ -132,6 +133,11 @@ pub fn scan_path(root: &Path, opts: &ScanOptions) -> Result<ScanResult, EngineEr
                     );
                     if let Ok(mut v) = deps_found.lock() {
                         v.extend(found);
+                    }
+                }
+                if crate::graph::is_graph_input(&rel_s) {
+                    if let Ok(mut v) = graph_files.lock() {
+                        v.push((rel_s.clone(), String::from_utf8_lossy(&bytes).into_owned()));
                     }
                 }
                 let hash = hex::encode(Sha256::digest(&bytes));
@@ -201,6 +207,11 @@ pub fn scan_path(root: &Path, opts: &ScanOptions) -> Result<ScanResult, EngineEr
 
     let findings = findings_for(&assets);
 
+    let dependencies: Vec<crate::model::Dependency> = {
+        let mut v: Vec<crate::model::Dependency> = deps_found.into_inner().unwrap_or_default();
+        v.sort_by(|a, b| (&a.path, a.line, &a.name).cmp(&(&b.path, b.line, &b.name)));
+        v
+    };
     Ok(ScanResult {
         root: root.to_path_buf(),
         started_at: started,
@@ -217,11 +228,12 @@ pub fn scan_path(root: &Path, opts: &ScanOptions) -> Result<ScanResult, EngineEr
             v.sort_by(|a, b| a.path.cmp(&b.path));
             v
         },
-        dependencies: {
-            let mut v: Vec<crate::model::Dependency> = deps_found.into_inner().unwrap_or_default();
-            v.sort_by(|a, b| (&a.path, a.line, &a.name).cmp(&(&b.path, b.line, &b.name)));
-            v
+        dependency_graph: {
+            let mut files = graph_files.into_inner().unwrap_or_default();
+            files.sort();
+            crate::graph::build(&files, &dependencies)
         },
+        dependencies,
     })
 }
 

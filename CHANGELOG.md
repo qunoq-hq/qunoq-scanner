@@ -22,4 +22,8 @@ First public release.
 - Reports list every file found but not read, with the reason (`files_not_read`), instead of skipping silently.
 - The JSON report lists every dependency the manifests declare (`dependencies`), not only cryptography libraries:
   ecosystem, name, version requirement, scope (runtime, dev, test, build, optional, peer, indirect), the manifest
-  and line, and the algorithm when it is a known crypto library. Direct dependencies only; lockfiles are not read.
+  and line, and the algorithm when it is a known crypto library.
+- Crypto paths from lockfiles (`dependency_graph`): how each crypto library is reached, path counts, and a
+  completeness label per lockfile or manifest. Reads npm, pnpm, Yarn, Cargo, Go, Poetry, uv, pip-compile, Pipfile,
+  Composer, Bundler and NuGet lockfiles without installing anything. The CBOM gains library components, a
+  `dependencies` graph and `compositions`.

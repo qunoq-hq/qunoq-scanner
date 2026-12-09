@@ -88,24 +88,12 @@ pub fn list_dependencies(path: &str, text: &str) -> Vec<Dependency> {
         _ => nuget(text),
     };
     let eco = ecosystem(file);
-    // The crypto catalog keys some ecosystems differently: Go without the /vN suffix, Python with dashes,
-    // CocoaPods under swift and without the subspec.
-    let catalog_eco = if eco == "cocoapods" { "swift" } else { eco };
     let mut out: Vec<Dependency> = Vec::new();
     for r in found {
         if r.name.is_empty() || out.iter().any(|d| d.name == r.name && d.scope == r.scope) {
             continue;
         }
-        let key = match eco {
-            "go" => GO_MAJOR.replace(&r.name, "").into_owned(),
-            "cocoapods" => r.name.split('/').next().unwrap_or(&r.name).to_string(),
-            _ => r.name.clone(),
-        };
-        let hit = resolve(path, r.line, catalog_eco, &key, "").or_else(|| {
-            (eco == "pypi")
-                .then(|| resolve(path, r.line, catalog_eco, &key.replace('_', "-"), ""))
-                .flatten()
-        });
+        let hit = crypto_lookup(eco, &r.name);
         out.push(Dependency {
             ecosystem: eco.into(),
             name: r.name,
@@ -113,11 +101,29 @@ pub fn list_dependencies(path: &str, text: &str) -> Vec<Dependency> {
             scope: r.scope.into(),
             path: path.into(),
             line: r.line,
-            crypto: hit.as_ref().map(|a| a.algorithm.clone()),
-            quantum_posture: hit.map(|a| a.quantum_posture),
+            crypto: hit.as_ref().map(|h| h.0.clone()),
+            quantum_posture: hit.map(|h| h.1),
         });
     }
     out
+}
+
+/// The algorithm and quantum posture of a package when it is a known cryptography library.
+pub(crate) fn crypto_lookup(eco: &str, name: &str) -> Option<(String, String)> {
+    // The crypto catalog keys some ecosystems differently: Go without the /vN suffix, Python with dashes,
+    // CocoaPods under swift and without the subspec.
+    let catalog_eco = if eco == "cocoapods" { "swift" } else { eco };
+    let key = match eco {
+        "go" => GO_MAJOR.replace(name, "").into_owned(),
+        "cocoapods" => name.split('/').next().unwrap_or(name).to_string(),
+        _ => name.to_string(),
+    };
+    let hit = resolve("", 0, catalog_eco, &key, "").or_else(|| {
+        (eco == "pypi")
+            .then(|| resolve("", 0, catalog_eco, &key.replace('_', "-"), ""))
+            .flatten()
+    });
+    hit.map(|a| (a.algorithm, a.quantum_posture))
 }
 
 /// 1-based line where `"name":` first appears as a key.

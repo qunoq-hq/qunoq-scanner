@@ -122,8 +122,22 @@ read, with the reason (`files_not_read`), and symbolic links are listed rather t
 
 The JSON report also lists every dependency declared in package.json, pyproject.toml, requirements.txt, Pipfile,
 go.mod, Cargo.toml, pom.xml, build.gradle, Gemfile, .gemspec, composer.json, Package.swift, Podfile and .NET project
-files (`dependencies`), marking the known cryptography libraries. These are direct dependencies as the manifest
-declares them; lockfiles are not read yet.
+files (`dependencies`), marking the known cryptography libraries.
+
+From committed lockfiles it also works out how each cryptography library got into the project
+(`dependency_graph`): for example `app → express-jwt → jsonwebtoken`. It reads package-lock.json, pnpm-lock.yaml,
+yarn.lock (classic and Berry), Cargo.lock, go.mod, poetry.lock, uv.lock, pip-compile output with `# via` comments,
+Pipfile.lock, composer.lock, Gemfile.lock and NuGet packages.lock.json. Nothing is installed, resolved or fetched,
+so every source is labeled with what it can tell:
+
+- `complete`: the lockfile records every package and the links between them.
+- `partial`: every package is known but not always what brings it in (go.mod's indirect modules, Pipfile.lock).
+- `direct_only`: a manifest with no lockfile, so only its own dependencies are known.
+- `not_read`: a lockfile the scanner can't read (bun.lockb is binary), or a second lockfile in the same folder.
+
+The report keeps only the packages on a path to a cryptography library, with the number of paths to each library
+and up to 20 of the shortest. With `--cbom`, the CBOM adds those packages as `library` components with their
+package URLs, a `dependencies` graph, and a `compositions` entry per source marking it complete or incomplete.
 
 ## Use it in CI
 

@@ -11,6 +11,7 @@ pub mod dependencies;
 pub mod deps;
 pub mod detect;
 pub mod export;
+pub mod graph;
 pub mod image;
 pub mod model;
 pub mod os_packages;

@@ -429,7 +429,8 @@ pub fn to_cbom(result: &ScanResult) -> Result<String, EngineError> {
             cbom_component(a, bom_ref)
         })
         .collect();
-    let doc = json!({
+    let mut components = components;
+    let mut doc = json!({
         "bomFormat": "CycloneDX",
         "specVersion": "1.6",
         "version": 1,
@@ -437,9 +438,108 @@ pub fn to_cbom(result: &ScanResult) -> Result<String, EngineError> {
             "timestamp": result.finished_at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
             "tools": { "components": [{ "type": "application", "name": "qunoq", "version": result.engine_version }] }
         },
-        "components": components
     });
+    if let Some(g) = &result.dependency_graph {
+        let (libs, deps, comps) = graph_parts(g, &seen);
+        components.extend(libs);
+        doc["components"] = json!(components);
+        if !deps.is_empty() {
+            doc["dependencies"] = json!(deps);
+        }
+        if !comps.is_empty() {
+            doc["compositions"] = json!(comps);
+        }
+    } else {
+        doc["components"] = json!(components);
+    }
     serde_json::to_string_pretty(&doc).map_err(|e| EngineError::Export(e.to_string()))
+}
+
+/// The dependency graph's crypto subgraph as CycloneDX: a component per project and package (bom-ref = its id),
+/// `dependencies` from the lockfiles' edges, and a composition per source saying whether its graph is complete.
+/// A package is listed with an empty `dependsOn` only when a complete lockfile says it has no dependencies;
+/// otherwise it is left out of `dependencies`, which CycloneDX reads as "unknown".
+fn graph_parts(
+    g: &crate::graph::DependencyGraph,
+    taken: &std::collections::HashSet<String>,
+) -> (Vec<Value>, Vec<Value>, Vec<Value>) {
+    use std::collections::{BTreeMap, HashSet};
+    let complete: HashSet<&str> = g
+        .sources
+        .iter()
+        .filter(|s| s.completeness == "complete")
+        .map(|s| s.path.as_str())
+        .collect();
+    let ids: HashSet<&str> = g
+        .packages
+        .iter()
+        .map(|p| p.id.as_str())
+        .filter(|id| !taken.contains(*id))
+        .collect();
+    let mut libs = Vec::new();
+    for p in g.packages.iter().filter(|p| ids.contains(p.id.as_str())) {
+        let mut props = vec![
+            prop("qunoq:graph", "dependency"),
+            prop("qunoq:ecosystem", p.ecosystem.clone()),
+            prop("qunoq:scope", p.scope.clone()),
+            prop("qunoq:direct", p.direct.to_string()),
+        ];
+        if let Some(c) = &p.crypto {
+            props.push(prop("qunoq:algorithm", c.algorithm.clone()));
+            props.push(prop("qunoq:posture", c.posture.clone()));
+        }
+        for s in &p.sources {
+            props.push(prop("qunoq:source", s.clone()));
+        }
+        let mut c = json!({
+            "type": if p.root { "application" } else { "library" },
+            "bom-ref": p.id,
+            "name": p.name,
+            "properties": props,
+        });
+        if let Some(v) = &p.version {
+            c["version"] = json!(v);
+        }
+        if !p.root {
+            c["purl"] = json!(p.id);
+        }
+        libs.push(c);
+    }
+    let mut out: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for [a, b] in &g.edges {
+        if ids.contains(a.as_str()) && ids.contains(b.as_str()) {
+            out.entry(a.as_str()).or_default().push(b.as_str());
+        }
+    }
+    let mut deps = Vec::new();
+    for p in g.packages.iter().filter(|p| ids.contains(p.id.as_str())) {
+        match out.get(p.id.as_str()) {
+            Some(to) => deps.push(json!({ "ref": p.id, "dependsOn": to })),
+            None if p.sources.iter().any(|s| complete.contains(s.as_str())) => {
+                deps.push(json!({ "ref": p.id, "dependsOn": [] }))
+            }
+            None => {}
+        }
+    }
+    let mut comps = Vec::new();
+    for s in &g.sources {
+        let roots: Vec<&str> = s
+            .roots
+            .iter()
+            .map(String::as_str)
+            .filter(|r| ids.contains(r))
+            .collect();
+        if roots.is_empty() {
+            continue;
+        }
+        let aggregate = if s.completeness == "complete" {
+            "complete"
+        } else {
+            "incomplete"
+        };
+        comps.push(json!({ "aggregate": aggregate, "dependencies": roots }));
+    }
+    (libs, deps, comps)
 }
 
 pub fn to_csv(result: &ScanResult) -> Result<String, EngineError> {
@@ -509,6 +609,7 @@ mod tests {
             engine_version: "0.1.0".into(),
             files_not_read: Vec::new(),
             dependencies: Vec::new(),
+            dependency_graph: None,
         }
     }
 
