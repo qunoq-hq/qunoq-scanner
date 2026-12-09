@@ -120,6 +120,30 @@ pub struct ScanResult {
     /// Files the walk found but did not analyze, each with the reason. Reports list them so nothing is skipped silently.
     #[serde(default)]
     pub files_not_read: Vec<NotRead>,
+    /// Every dependency the manifests declare (direct dependencies; lockfiles are not read).
+    #[serde(default)]
+    pub dependencies: Vec<Dependency>,
+}
+
+/// A dependency declared in a manifest such as package.json, go.mod or Cargo.toml.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Dependency {
+    /// npm, pypi, cargo, go, maven, rubygems, composer, nuget, swift or cocoapods.
+    pub ecosystem: String,
+    pub name: String,
+    /// The version requirement as written (`^1.2`, `>=42`, `v0.21.0`); absent when the manifest gives none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    /// runtime, dev, optional, peer, build, test or indirect.
+    pub scope: String,
+    /// The manifest that declares it, and the line.
+    pub path: String,
+    pub line: u32,
+    /// The algorithm a known cryptography library provides; absent for other packages.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crypto: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quantum_posture: Option<String>,
 }
 
 /// A file the scan found but did not analyze.

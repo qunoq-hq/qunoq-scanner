@@ -20,3 +20,6 @@ First public release.
 - `--audit` for scanning code you don't own: reads every file (ignored files, docs and files up to 128 MB) and does
   not apply the scanned repository's `qunoq.toml`.
 - Reports list every file found but not read, with the reason (`files_not_read`), instead of skipping silently.
+- The JSON report lists every dependency the manifests declare (`dependencies`), not only cryptography libraries:
+  ecosystem, name, version requirement, scope (runtime, dev, test, build, optional, peer, indirect), the manifest
+  and line, and the algorithm when it is a known crypto library. Direct dependencies only; lockfiles are not read.

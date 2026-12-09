@@ -86,6 +86,7 @@ pub fn scan_path(root: &Path, opts: &ScanOptions) -> Result<ScanResult, EngineEr
     let scanned = AtomicUsize::new(0);
     let skipped = AtomicUsize::new(0);
     let not_read = std::sync::Mutex::new(links);
+    let deps_found = std::sync::Mutex::new(Vec::new());
     let note = |path: &str, reason: String| {
         if let Ok(mut v) = not_read.lock() {
             v.push(NotRead {
@@ -123,6 +124,16 @@ pub fn scan_path(root: &Path, opts: &ScanOptions) -> Result<ScanResult, EngineEr
                     note(&rel_s, "could not be read".into());
                     return None;
                 };
+                // Listed even when the cache skips the file, so the dependency list is always complete.
+                if crate::deps::is_parsed_manifest(&rel_s) {
+                    let found = crate::dependencies::list_dependencies(
+                        &rel_s,
+                        &String::from_utf8_lossy(&bytes),
+                    );
+                    if let Ok(mut v) = deps_found.lock() {
+                        v.extend(found);
+                    }
+                }
                 let hash = hex::encode(Sha256::digest(&bytes));
                 if let Some(prev) = opts.prior_hashes.get(&rel_s) {
                     if prev == &hash {
@@ -204,6 +215,11 @@ pub fn scan_path(root: &Path, opts: &ScanOptions) -> Result<ScanResult, EngineEr
         files_not_read: {
             let mut v = not_read.into_inner().unwrap_or_default();
             v.sort_by(|a, b| a.path.cmp(&b.path));
+            v
+        },
+        dependencies: {
+            let mut v: Vec<crate::model::Dependency> = deps_found.into_inner().unwrap_or_default();
+            v.sort_by(|a, b| (&a.path, a.line, &a.name).cmp(&(&b.path, b.line, &b.name)));
             v
         },
     })

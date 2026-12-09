@@ -7,6 +7,7 @@
 pub const ISSUES_URL: &str = "https://github.com/qunoq-hq/qunoq-scanner/issues";
 
 pub mod binary;
+pub mod dependencies;
 pub mod deps;
 pub mod detect;
 pub mod export;
@@ -22,7 +23,8 @@ pub mod treesitter;
 pub mod usage;
 
 pub use model::{
-    CryptoAsset, Finding, NotRead, ScanOptions, ScanResult, Severity, AUDIT_MAX_FILE_BYTES,
+    CryptoAsset, Dependency, Finding, NotRead, ScanOptions, ScanResult, Severity,
+    AUDIT_MAX_FILE_BYTES,
 };
 pub use scan::{findings_for, scan_path};
 pub use score::{priority_of, recommend, target_for, Priority, Recommendation};

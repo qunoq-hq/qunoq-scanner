@@ -120,6 +120,11 @@ read: ignored files, docs and files up to 128 MB included, and the scanned repos
 applied, so it can't hide files or accept its own findings. Either way, the JSON report lists any file found but not
 read, with the reason (`files_not_read`), and symbolic links are listed rather than followed.
 
+The JSON report also lists every dependency declared in package.json, pyproject.toml, requirements.txt, Pipfile,
+go.mod, Cargo.toml, pom.xml, build.gradle, Gemfile, .gemspec, composer.json, Package.swift, Podfile and .NET project
+files (`dependencies`), marking the known cryptography libraries. These are direct dependencies as the manifest
+declares them; lockfiles are not read yet.
+
 ## Use it in CI
 
 `qunoq ci` is `qunoq scan` with CI defaults. It fails on high or critical findings in first-party code and skips
