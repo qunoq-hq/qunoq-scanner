@@ -124,7 +124,9 @@ fn writes_every_report_format() {
     assert!(out.status.success());
     assert!(String::from_utf8_lossy(&out.stdout).starts_with("## Qunoq post-quantum scan: grade"));
     let html = std::fs::read_to_string(p("r.html")).unwrap();
-    assert!(html.starts_with("<!DOCTYPE html>") && html.contains("src/legacy/K.java"));
+    assert!(html.to_ascii_lowercase().starts_with("<!doctype html>"));
+    assert!(html.contains(r#"<script id="qunoq-data" type="application/json">{"#));
+    assert!(html.contains("src/legacy/K.java") && !html.contains("__QUNOQ_DATA__"));
     let cbom: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(p("q.cdx.json")).unwrap()).unwrap();
     assert_eq!(cbom["specVersion"], "1.6");

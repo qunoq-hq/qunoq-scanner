@@ -24,6 +24,22 @@ cargo fmt --all
 ./target/debug/qunoq scan corpus
 ```
 
+### The HTML report
+
+The HTML report lives in `ui/`: a small React app built with Tailwind CSS and [shadcn/ui](https://ui.shadcn.com).
+`npm run build` bundles it into one self-contained file, `crates/qunoq-cli/assets/report.html`, which the CLI
+embeds and fills with the scan data. Reports work offline and make no network requests. You need Node 20 or later.
+
+```bash
+cd ui
+npm install
+cargo build && npm run samples   # sample data from your local build
+npm run dev                      # http://localhost:5173 (add ?sample=endpoints for the TLS/SSH view)
+npm run build                    # rebuild the embedded report.html; commit it with your change
+```
+
+CI fails if `report.html` is out of date with `ui/`. Rust contributors who don't touch `ui/` don't need Node.
+
 The workspace has four crates:
 
 | Crate | What it does |
@@ -32,6 +48,7 @@ The workspace has four crates:
 | `crates/qunoq-engine` | File walking, detection, manifest/certificate/binary/OS-package parsing, container images, scoring, exports (JSON, SARIF, CBOM, CSV) |
 | `crates/qunoq-probe` | Read-only TLS and SSH endpoint probes |
 | `crates/qunoq-cli` | The `qunoq` command, policy file, terminal/Markdown/HTML output, opt-in upload |
+| `ui` | The HTML report: React, Tailwind and shadcn/ui, built into one file the CLI embeds |
 
 ## Adding a source-code rule
 

@@ -65,6 +65,9 @@ enum Format {
     Csv,
     Html,
     Markdown,
+    /// The data behind the HTML report (used to develop the report UI).
+    #[value(hide = true)]
+    ReportData,
 }
 
 #[derive(Args)]
@@ -363,7 +366,8 @@ fn scan(a: ScanArgs, ci: bool, no_color: bool, stdout_tty: bool) -> Result<ExitC
             }
             Format::Cbom => to_cbom(&report.result)? + "\n",
             Format::Csv => to_csv(&report.result)?,
-            Format::Html => report::html_scan(&report),
+            Format::Html => report::render_page(&report::scan_view(&report)),
+            Format::ReportData => serde_json::to_string_pretty(&report::scan_view(&report))? + "\n",
             Format::Markdown => report::markdown_scan(&report),
         })
     };
@@ -509,7 +513,8 @@ fn endpoints(a: EndpointArgs, tls: bool, no_color: bool, stdout_tty: bool) -> Re
         ),
         Format::Json => serde_json::to_string_pretty(&report::json_endpoints(&rep))? + "\n",
         Format::Markdown => report::markdown_endpoints(&rep),
-        Format::Html => report::html_endpoints(&rep),
+        Format::Html => report::render_page(&report::endpoint_view(&rep)),
+        Format::ReportData => serde_json::to_string_pretty(&report::endpoint_view(&rep))? + "\n",
         _ => bail!("tls and ssh support text, json, markdown and html output"),
     };
     emit(&body, a.output.as_deref())?;

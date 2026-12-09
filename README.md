@@ -95,6 +95,10 @@ qunoq rules                                   # list detection rules
 Output formats: `text` (default), `json`, `sarif`, `cbom`, `csv`, `html` and `markdown`. Use `--format` for
 standard output, or `--sarif`, `--cbom`, `--json`, `--html` and `--markdown` to write several files in one run.
 
+The HTML report is a single file that opens offline in any browser: a grade, the findings you can search and
+filter, the code around each one with the fix, the full crypto inventory, and a light and dark theme.
+To see one, download [`docs/assets/sample-report.html`](docs/assets/sample-report.html) and open it.
+
 Exit codes: `0` passed, `1` the policy failed, `2` the scan could not run.
 
 ## Use it in CI

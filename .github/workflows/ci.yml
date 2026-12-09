@@ -26,6 +26,22 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
       - run: cargo test --workspace --locked
 
+  # The HTML report is a React + shadcn/ui app built into crates/qunoq-cli/assets/report.html, which the CLI embeds.
+  # Fail if that committed file was not rebuilt after a change to ui/.
+  report-ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: npm ci
+        working-directory: ui
+      - run: npm run check
+        working-directory: ui
+
   # Scan this repository with the scanner it builds, and publish the results to code scanning.
   self-scan:
     runs-on: ubuntu-latest
