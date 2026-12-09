@@ -1,0 +1,226 @@
+# Remediation catalog: per remediation_id a short fix text, the target
+# algorithm and references. Rules and library catalog entries point here
+# through `remediationId`; tests check that every id they use resolves.
+
+- id: classical-pke-to-mlkem
+  summary: >-
+    Replace RSA/ElGamal public-key encryption with a post-quantum key
+    encapsulation mechanism. A pure classical scheme has no quantum-safe
+    fallback once a large enough quantum computer exists (Shor's algorithm).
+  targetAlgorithm: ML-KEM-768 hybrid with X25519 for key establishment
+  refs: ["NIST FIPS 203", "NIST IR 8547", "CNSA 2.0"]
+
+- id: classical-signature-to-mldsa
+  summary: >-
+    Replace RSA/ECDSA/EdDSA (or SSH's ssh-rsa/ecdsa-sha2-*/ssh-ed25519)
+    signatures with a post-quantum signature scheme, run alongside the
+    classical one during migration.
+  targetAlgorithm: ML-DSA-65, or a hybrid Ed25519 + ML-DSA-65 pairing during migration
+  refs: ["NIST FIPS 204", "NIST IR 8547", "CNSA 2.0"]
+
+- id: classical-kex-to-mlkem
+  summary: >-
+    Replace classical Diffie-Hellman/ECDH key exchange (including SSH's
+    diffie-hellman-*/ecdh-sha2-*/curve25519-sha256 KexAlgorithms) with a
+    post-quantum key encapsulation mechanism.
+  targetAlgorithm: ML-KEM-768 hybrid with X25519 (SSH already ships this as sntrup761x25519-sha512/mlkem768x25519-sha256)
+  refs: ["NIST FIPS 203", "NIST IR 8547", "CNSA 2.0"]
+
+- id: pqc-usage-informational
+  summary: >-
+    Informational only — this usage is already post-quantum (an ML-KEM/
+    ML-DSA/SLH-DSA algorithm, or a liboqs/circl/oqs binding). No fix needed;
+    confirm the specific parameter set matches your target security level.
+  targetAlgorithm: No change — already ML-KEM/ML-DSA/SLH-DSA or an equivalent PQC primitive
+  refs: ["NIST FIPS 203", "NIST FIPS 204", "NIST FIPS 205"]
+
+- id: weak-hash-to-sha256
+  summary: >-
+    Replace MD5/SHA-1 (classically broken, not just quantum-weakened) with a
+    SHA-2 or SHA-3 family hash. This is a classical-security fix, independent
+    of quantum readiness.
+  targetAlgorithm: SHA-256 (or SHA-3-256 / SHA-512 where a longer digest is already expected)
+  refs: ["NIST FIPS 180-4", "NIST SP 800-131A Rev. 2"]
+
+- id: migrate-off-md5
+  summary: >-
+    Stop using MD5 (via `crypto-js`'s default digest, Java's `MessageDigest.
+    getInstance("MD5")`, or any other MD5 call site) — collision-broken since
+    2004, unrelated to quantum computing.
+  targetAlgorithm: SHA-256
+  refs: ["NIST FIPS 180-4", "NIST SP 800-131A Rev. 2"]
+
+- id: stop-using-crypto-js-md5-default
+  summary: >-
+    `crypto-js`'s `AES.encrypt`/`SHA256` helpers silently fall back to an
+    MD5-derived key when called without an explicit algorithm — pass the
+    digest explicitly, or move to a library that doesn't default to MD5.
+  targetAlgorithm: SHA-256 (passed explicitly) or node:crypto/libsodium instead of crypto-js's implicit default
+  refs: ["NIST FIPS 180-4", "NIST SP 800-131A Rev. 2"]
+
+- id: migrate-off-sha1
+  summary: >-
+    Stop using SHA-1 — collision-broken (SHAttered, 2017), unrelated to
+    quantum computing.
+  targetAlgorithm: SHA-256
+  refs: ["NIST FIPS 180-4", "NIST SP 800-131A Rev. 2"]
+
+- id: migrate-off-des
+  summary: >-
+    Replace DES/3DES (56/112-bit effective key, Sweet32 birthday-bound
+    issues on 64-bit blocks) with a modern AEAD cipher.
+  targetAlgorithm: AES-256-GCM
+  refs: ["NIST SP 800-131A Rev. 2", "NIST SP 800-38D"]
+
+- id: broken-cipher-to-aes256gcm
+  summary: >-
+    Replace a broken/legacy symmetric cipher (RC4, RC2, Blowfish in 64-bit-
+    block mode) with a modern authenticated cipher.
+  targetAlgorithm: AES-256-GCM (or ChaCha20-Poly1305 where AES-NI isn't available)
+  refs: ["NIST SP 800-131A Rev. 2", "NIST SP 800-38D"]
+
+- id: weak-cipher-mode-to-aead
+  summary: >-
+    Stop using ECB mode (no diffusion between blocks) or unauthenticated
+    CBC/CTR with a static or reused IV — switch to an authenticated mode so
+    tampering is detected, not just confidentiality provided.
+  targetAlgorithm: AES-256-GCM (or ChaCha20-Poly1305), with a fresh random 96-bit nonce per encryption
+  refs: ["NIST SP 800-38D"]
+
+- id: insecure-random-to-csprng
+  summary: >-
+    Replace a non-cryptographic PRNG (`Math.random()`, Python's `random`
+    module, Java's `java.util.Random`) used near a key/token/nonce/password
+    with a cryptographically secure random source.
+  targetAlgorithm: node:crypto randomBytes/randomUUID, Python secrets module, Go crypto/rand, Java SecureRandom
+  refs: ["NIST SP 800-90A Rev. 1"]
+
+- id: tls-min-version-1.2
+  summary: >-
+    Disable TLS 1.0/1.1 (and SSLv2/SSLv3) support — both have known protocol
+    weaknesses (BEAST, POODLE) and are formally deprecated.
+  targetAlgorithm: TLS 1.2 minimum, prefer requiring TLS 1.3 where every client supports it
+  refs: ["NIST SP 800-52 Rev. 2", "CNSA 2.0"]
+
+- id: jwt-none-alg-forbidden
+  summary: >-
+    Never accept a JWT with `"alg": "none"` — it lets an attacker forge an
+    unsigned token that a naive verifier accepts. Always require and verify
+    a real signature algorithm.
+  targetAlgorithm: RS256/ES256/EdDSA (asymmetric) or HS256 (shared-secret), never none
+  refs: ["RFC 8725"]
+
+- id: jwt-hmac-safe-info
+  summary: >-
+    Informational — HS256/384/512 (HMAC) is classically safe today. Ensure
+    the shared secret is at least 256 bits of real entropy and never
+    reused as a signing key elsewhere; HMAC's main quantum exposure is
+    Grover's algorithm, which only halves its effective key length.
+  targetAlgorithm: No change required — keep the HMAC key >= 256 bits
+  refs: ["RFC 8725", "NIST SP 800-107 Rev. 1"]
+
+- id: migrate-off-node-rsa
+  summary: >-
+    `node-rsa` is unmaintained and has had reported timing-side-channel and
+    PKCS#1 v1.5 padding issues — move to a maintained RSA implementation,
+    and plan the same RSA call site for the PQC migration above.
+  targetAlgorithm: node:crypto's generateKeyPair("rsa", ...) today; ML-KEM-768/ML-DSA-65 for the underlying PQC migration
+  refs: ["NIST FIPS 203", "NIST FIPS 204"]
+
+- id: migrate-off-jwt-simple
+  summary: >-
+    `jwt-simple` is unmaintained and has had reported algorithm-confusion
+    vulnerabilities (accepting `alg: none` or substituting HS256 for RS256)
+    — move to a maintained, actively-audited JWT library.
+  targetAlgorithm: jsonwebtoken or jose (Node.js), with alg explicitly pinned on verify
+  refs: ["RFC 8725"]
+
+- id: migrate-pycrypto-to-pycryptodome
+  summary: >-
+    `pycrypto` has been unmaintained since 2013 with unpatched known CVEs —
+    move to its actively-maintained, API-compatible fork.
+  targetAlgorithm: pycryptodome (drop-in replacement for the `Crypto.*` API)
+  refs: ["NIST SP 800-131A Rev. 2"]
+
+- id: migrate-python-rsa-to-cryptography
+  summary: >-
+    The `rsa` PyPI package is a pure-Python implementation not validated
+    against a FIPS module and has had timing-side-channel reports — move to
+    the `cryptography` package's OpenSSL-backed RSA implementation.
+  targetAlgorithm: cryptography package's rsa module (hazmat), backed by OpenSSL
+  refs: ["NIST SP 800-131A Rev. 2"]
+
+- id: migrate-off-net-i2p-eddsa
+  summary: >-
+    `net.i2p.crypto:eddsa` is an unmaintained standalone EdDSA
+    implementation superseded by JDK 15+'s built-in support and
+    BouncyCastle — move off it to reduce unpatched-dependency risk.
+  targetAlgorithm: java.security's built-in Ed25519 (JDK 15+) or BouncyCastle's EdDSA, same classical algorithm
+  refs: ["NIST FIPS 186-5"]
+
+- id: migrate-to-golang-jwt
+  summary: >-
+    `github.com/dgrijalva/jwt-go` is unmaintained with known unpatched CVEs
+    (including an algorithm-confusion issue) — move to its maintained
+    community fork.
+  targetAlgorithm: github.com/golang-jwt/jwt, with alg explicitly pinned on verify
+  refs: ["RFC 8725"]
+
+- id: migrate-to-stdlib-hmac
+  summary: >-
+    `ruby-hmac` predates Ruby's own constant-time, actively-maintained HMAC
+    support — move to the standard library implementation, and separately
+    stop pairing HMAC with MD5/SHA-1 digests (see weak-hash-to-sha256).
+  targetAlgorithm: Ruby stdlib OpenSSL::HMAC with SHA-256
+  refs: ["NIST FIPS 180-4"]
+
+- id: migrate-off-gibberish
+  summary: >-
+    The `gibberish` RubyGem wraps OpenSSL's AES with ECB-like defaults and
+    hasn't been updated in years — move to a maintained library that
+    defaults to an authenticated mode.
+  targetAlgorithm: AES-256-GCM via Ruby's OpenSSL::Cipher, or RbNaCl/libsodium
+  refs: ["NIST SP 800-38D"]
+
+- id: remove-password-compat-polyfill
+  summary: >-
+    `ircmaxell/password-compat` only exists to backport PHP 5.5's
+    `password_hash()`/`password_verify()` to older PHP — every supported
+    PHP version now has them natively; remove the polyfill dependency.
+  targetAlgorithm: PHP's native password_hash()/password_verify() with PASSWORD_BCRYPT or PASSWORD_ARGON2ID
+  refs: ["NIST SP 800-63B"]
+
+- id: migrate-to-bouncycastle-cryptography
+  summary: >-
+    `Org.BouncyCastle` (the old NuGet package id) is the unmaintained
+    .NET port — move to the actively-maintained package, and prefer
+    .NET's own `System.Security.Cryptography` where it already covers the
+    algorithm you need.
+  targetAlgorithm: BouncyCastle.Cryptography (current package), or System.Security.Cryptography where sufficient
+  refs: ["NIST SP 800-131A Rev. 2"]
+
+- id: migrate-off-swiftjwt
+  summary: >-
+    `SwiftJWT` (IBM) is no longer maintained — move to an actively-
+    maintained Swift JWT library before its lack of updates becomes a real
+    vulnerability window.
+  targetAlgorithm: swift-jwt-kit (or another actively-maintained JOSE library), with alg explicitly pinned on verify
+  refs: ["RFC 8725"]
+
+- id: private-key-committed
+  summary: >-
+    A private key (PEM `BEGIN ... PRIVATE KEY` block) was committed to
+    source control. Treat it as fully compromised: anyone with repo access
+    (including through history) can use it.
+  targetAlgorithm: N/A — rotate and revoke the exposed key, purge it from git history, store the replacement in a secrets manager (never in the repo)
+  refs: ["CWE-798", "OWASP Secrets Management Cheat Sheet"]
+
+- id: increase-kdf-work-factor
+  summary: >-
+    A password-hashing/KDF call site used a work factor (PBKDF2 iteration
+    count, bcrypt cost factor) too low for current hardware — classical
+    hygiene, not a quantum-readiness signal on its own, but worth flagging
+    since a brute-force attack on an under-provisioned KDF is far cheaper
+    than the primitive's own design intends.
+  targetAlgorithm: PBKDF2-SHA256 with >= 600,000 iterations, or bcrypt/Argon2id at a modern cost factor
+  refs: ["NIST SP 800-63B"]

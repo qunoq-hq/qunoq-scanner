@@ -1,0 +1,22 @@
+pipeline {
+  agent any
+  stages {
+    stage('Post-quantum scan') {
+      agent {
+        docker {
+          image 'ghcr.io/qunoq-hq/qunoq-scanner:latest'
+          args '--entrypoint=""'
+        }
+      }
+      steps {
+        sh 'qunoq ci . --sarif qunoq.sarif --html qunoq-report.html --cbom qunoq.cdx.json'
+      }
+      post {
+        always {
+          archiveArtifacts artifacts: 'qunoq.sarif, qunoq-report.html, qunoq.cdx.json', allowEmptyArchive: true
+          // With the Warnings Next Generation plugin: recordIssues tool: sarif(pattern: 'qunoq.sarif')
+        }
+      }
+    }
+  }
+}

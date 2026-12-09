@@ -1,0 +1,40 @@
+# .github/workflows/qunoq.yml
+name: Post-quantum scan
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"   # weekly, to catch new rules and expiring policy exceptions
+
+permissions:
+  contents: read
+  security-events: write   # upload SARIF to code scanning
+
+jobs:
+  qunoq:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: qunoq-hq/qunoq-scanner@v0
+        id: qunoq
+        with:
+          fail-on: high
+          # Optional: send findings metadata (never source code) to your Qunoq account.
+          # qunoq-token: ${{ secrets.QUNOQ_TOKEN }}
+      - run: echo "Grade ${{ steps.qunoq.outputs.grade }} (${{ steps.qunoq.outputs.score }}/100)"
+
+  # Optional: check your public endpoints on a schedule.
+  endpoints:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: qunoq-hq/qunoq-scanner@v0
+        with:
+          upload-sarif: "false"
+          artifact: "false"
+          fail-on: never
+      - run: |
+          qunoq tls example.com api.example.com -f markdown >> "$GITHUB_STEP_SUMMARY"
+          qunoq ssh git.example.com -f markdown >> "$GITHUB_STEP_SUMMARY"

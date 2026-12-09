@@ -1,0 +1,19 @@
+# Add to .gitlab-ci.yml
+qunoq:
+  stage: test
+  image:
+    name: ghcr.io/qunoq-hq/qunoq-scanner:latest
+    entrypoint: [""]
+  script:
+    # Fails the job on high or critical findings in first-party code (or as set in qunoq.toml).
+    - qunoq ci . --sarif qunoq.sarif --html qunoq-report.html --cbom qunoq.cdx.json --json qunoq.json
+  # Optional: send findings metadata (never source code) to your Qunoq account.
+  # Set QUNOQ_TOKEN as a masked CI/CD variable, then add --upload to the command above.
+  artifacts:
+    when: always
+    paths:
+      - qunoq.sarif
+      - qunoq-report.html
+      - qunoq.cdx.json
+      - qunoq.json
+    expose_as: Qunoq report

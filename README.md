@@ -1,0 +1,208 @@
+# Qunoq Scanner
+
+**Find the cryptography in your code, binaries, container images and servers, and see what quantum computers will break.**
+
+[![CI](https://github.com/qunoq-hq/qunoq-scanner/actions/workflows/ci.yml/badge.svg)](https://github.com/qunoq-hq/qunoq-scanner/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
+`qunoq` is a free, open-source command-line scanner for post-quantum readiness. It builds an inventory of the
+keys, certificates, algorithms and crypto libraries you use, grades how exposed you are, and tells you what to
+replace and with what (ML-KEM, ML-DSA and the X25519MLKEM768 hybrid, per NIST FIPS 203 and 204).
+
+It runs on your machine or in your CI runner. Your source code never leaves it.
+
+```
+$ qunoq scan .
+
+ qunoq 0.1.0  post-quantum readiness scan
+
+ Target   . (directory)
+ Scanned  1,284 files in 0.6s, 37 crypto assets found
+
+  C   68/100 quantum readiness
+ Findings  0 critical · 3 high · 2 medium · 1 low   (2 in tests or vendored code, weighted lower)
+
+ Findings
+  HIGH     RSA-2048               Key exchange       src/tls/client.go:42
+           → Move key exchange to the X25519MLKEM768 hybrid (ML-KEM, FIPS 203).
+  HIGH     ECDSA                  Digital signature  services/auth/jwt.py:17
+           → Plan the move to ML-DSA (FIPS 204) for signatures, or a hybrid while ecosystems catch up.
+  MEDIUM   SHA-1                  Hashing            scripts/legacy_hash.rb:8
+           → SHA-1 is broken today. Use SHA-256 or SHA-3.
+  ...
+
+ Biggest wins
+  Replace RSA-2048            3 findings  68 → 84 (+16)
+
+ Policy   fail on high or above in first-party code → FAILED: 3 findings block the build
+```
+
+## What it scans
+
+| Target | Command | What it finds |
+|---|---|---|
+| Source code | `qunoq scan .` | 200 rules across Java, Kotlin, Python, Go, JavaScript/TypeScript, C/C++, C#, Rust, Ruby, PHP, Swift and shell scripts: key generation, signing, key exchange, ciphers, hashes, JWT algorithms |
+| Dependencies | `qunoq scan .` | Crypto libraries in npm, PyPI, Maven/Gradle, Go modules, Cargo, RubyGems, Composer, NuGet and Swift manifests |
+| Keys and certificates | `qunoq scan .` | PEM/DER certificates and keys: algorithm, key size, expiry; CA bundles collapse to one line |
+| Config files | `qunoq scan .` | TLS versions and cipher suites in nginx, Apache and other server configs (.conf, .cfg, YAML, JSON, XML, properties) |
+| Compiled binaries | `qunoq scan ./bin/app` | ELF, Mach-O and PE files: linked crypto libraries (OpenSSL, BoringSSL, Mbed TLS, CNG, ...), embedded OpenSSL versions, crypto symbols, Go and Rust crypto packages |
+| Container images | `qunoq scan image.tar` | Images saved with `docker save` or `podman save`: OS crypto packages (OpenSSL, OpenSSH, GnuTLS, ...) and everything above for the application layers |
+| TLS endpoints | `qunoq tls example.com` | Protocol versions, post-quantum hybrid key exchange, cipher, certificate key and expiry, HSTS |
+| SSH servers | `qunoq ssh git.example.com` | Key exchange (mlkem768x25519, sntrup761x25519 or classical), host key, cipher and MAC algorithms |
+
+Scanning a directory, file or image is fully offline. `tls` and `ssh` make ordinary client connections, the same
+ones a browser or `ssh` client makes, and never log in. Only probe systems you own or have permission to test.
+
+## Install
+
+**Prebuilt binary** (Linux, macOS, Windows): download from [Releases](https://github.com/qunoq-hq/qunoq-scanner/releases), or:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/qunoq-hq/qunoq-scanner/main/scripts/install.sh | sh
+```
+
+The script checks the SHA-256 checksum of the download before installing.
+
+**Docker:**
+
+```bash
+docker run --rm -v "$PWD:/src" ghcr.io/qunoq-hq/qunoq-scanner qunoq scan .
+```
+
+**From source** (Rust 1.80 or later):
+
+```bash
+cargo install --git https://github.com/qunoq-hq/qunoq-scanner qunoq-cli
+```
+
+## Usage
+
+```bash
+qunoq scan .                                  # terminal summary with a grade
+qunoq scan . --all                            # list every finding
+qunoq scan . --html report.html               # also write a self-contained HTML report
+qunoq scan . --format json > qunoq.json       # full JSON report
+qunoq scan . --sarif qunoq.sarif              # SARIF 2.1.0 for GitHub code scanning and IDEs
+qunoq scan . --cbom qunoq.cdx.json            # CycloneDX 1.6 cryptographic bill of materials (CBOM)
+qunoq scan ./dist/server                      # a single binary
+docker save myapp:latest -o myapp.tar && qunoq scan myapp.tar
+qunoq tls example.com api.example.com:8443    # TLS endpoints
+qunoq tls --targets-file hosts.txt -f html -o endpoints.html
+qunoq ssh git.example.com bastion.example.com:2222
+qunoq rules                                   # list detection rules
+```
+
+Output formats: `text` (default), `json`, `sarif`, `cbom`, `csv`, `html` and `markdown`. Use `--format` for
+standard output, or `--sarif`, `--cbom`, `--json`, `--html` and `--markdown` to write several files in one run.
+
+Exit codes: `0` passed, `1` the policy failed, `2` the scan could not run.
+
+## Use it in CI
+
+`qunoq ci` is `qunoq scan` with CI defaults. It fails on high or critical findings in first-party code and skips
+`node_modules`, `target`, `dist` and `.git`.
+
+### GitHub Actions
+
+```yaml
+name: Post-quantum scan
+on: [push, pull_request]
+
+permissions:
+  contents: read
+  security-events: write   # to upload SARIF to code scanning
+
+jobs:
+  qunoq:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: qunoq-hq/qunoq-scanner@v0
+        with:
+          fail-on: high          # critical, high, medium, low or never
+```
+
+The action fails the job when the policy fails, adds a summary to the job page, uploads SARIF so findings show
+up under **Security → Code scanning** and in pull requests, and saves the HTML, SARIF, JSON and CBOM reports
+as a `qunoq-report` artifact. Outputs: `grade`, `score`, `findings`, `blocking`, `sarif`.
+
+### GitLab CI, Jenkins and others
+
+See [examples/](examples/) for GitLab CI, Jenkins, Azure Pipelines and a generic shell script that works in
+any CI system.
+
+```yaml
+# .gitlab-ci.yml
+qunoq:
+  image:
+    name: ghcr.io/qunoq-hq/qunoq-scanner:latest
+    entrypoint: [""]
+  script:
+    - qunoq ci . --sarif qunoq.sarif --html qunoq-report.html --cbom qunoq.cdx.json
+  artifacts:
+    when: always
+    paths: [qunoq.sarif, qunoq-report.html, qunoq.cdx.json]
+    expose_as: Qunoq report
+```
+
+## Policy file
+
+Put a `qunoq.toml` at the root of the repository (`qunoq init` writes a starter file):
+
+```toml
+fail_on = "high"        # critical, high, medium, low or never
+gate = "source"         # only first-party code can fail the build; "all" includes tests and vendored code
+exclude = ["examples/**"]
+
+[[allow]]
+algorithm = "RSA"
+path = "src/partner/**"
+reason = "Partner API only accepts RSA signatures until its 2027 upgrade"
+expires = "2027-06-30"
+```
+
+Allowed findings stay in every report (as suppressed results in SARIF) but never fail the build. When an
+entry expires, its findings count again. See [docs/policy.md](docs/policy.md).
+
+## Track results over time (optional)
+
+By default nothing leaves your machine. If you have a [Qunoq](https://qunoq.com) account, you can send the
+findings **metadata** from each CI run to see trends, ownership and remediation progress across repositories:
+
+```bash
+export QUNOQ_TOKEN=...            # from your Qunoq account settings
+qunoq ci . --upload               # or, in GitHub Actions: with: qunoq-token: ${{ secrets.QUNOQ_TOKEN }}
+```
+
+What is sent: algorithm, family, purpose, rule id, library name, key size, quantum posture, file path, line
+number, severity, a fingerprint, the grade, and the repository name, commit and branch from your CI system.
+What is **never** sent: source code, code snippets, matched lines, file contents or file hashes. Add
+`--redact-paths` to replace file paths with hashes. Run `qunoq upload report.json --dry-run` to see the exact
+payload. A failed upload prints a warning and never changes the build result. Full field list:
+[docs/upload.md](docs/upload.md).
+
+## How grading works
+
+Each finding has a severity from its algorithm, its use (key exchange, signatures, encryption, hashing) and how
+exposed it is. The readiness score is `100 × e^(−penalty / 60)`, where critical findings weigh 12, high 6,
+medium 2.5 and low 0.5. Findings in tests, examples and vendored code weigh a quarter. Grades: A 90+, B 75+,
+C 60+, D 40+, F below 40. These are the same grades as the free scan on qunoq.com. Endpoint grades start at
+100 and subtract 25, 12 or 5 per high, medium or low issue. Details: [docs/scoring.md](docs/scoring.md).
+
+## Limits
+
+- Detection is static: pattern rules, manifest parsing, certificate parsing and binary metadata. It does not
+  run your code, so crypto chosen at runtime from configuration can be missed. Rule fixtures and an accuracy
+  corpus keep false positives down; please report the ones you find.
+- Container images must be saved archives (`docker save`). Pulling from registries directly and zstd-compressed
+  layers are not supported yet. RPM-based images report application findings but not OS packages yet.
+- Network traffic capture (pcap) is not supported yet. `tls` and `ssh` cover live endpoints.
+
+## Contributing
+
+Bug reports, false-positive reports and new rules are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). To report
+a security issue, see [SECURITY.md](SECURITY.md).
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).

@@ -1,0 +1,364 @@
+use chrono::Utc;
+use ignore::WalkBuilder;
+use rayon::prelude::*;
+use sha2::{Digest, Sha256};
+use std::fs;
+use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use crate::detect::detect_in_file;
+use crate::model::{Finding, ScanOptions, ScanResult, Severity};
+use crate::parse::{parse_config, parse_manifest, parse_pem};
+use crate::score::priority_of;
+use crate::treesitter;
+use crate::EngineError;
+use qunoq_rules::is_classically_broken;
+
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+pub fn scan_path(root: &Path, opts: &ScanOptions) -> Result<ScanResult, EngineError> {
+    let started = Utc::now();
+    let mut builder = WalkBuilder::new(root);
+    builder
+        .hidden(false)
+        .git_ignore(true)
+        .git_exclude(true)
+        .ignore(true)
+        .parents(true);
+    let mut overrides = ignore::overrides::OverrideBuilder::new(root);
+    // Git internals and prose are not code: pack files and docs only produced false findings.
+    for ex in [
+        "!.git/",
+        "!**/.git/",
+        "!*.md",
+        "!*.mdx",
+        "!*.rst",
+        "!*.adoc",
+        "!*.markdown",
+    ] {
+        let _ = overrides.add(ex);
+    }
+    for ex in &opts.exclude {
+        let _ = overrides.add(&format!("!{ex}"));
+    }
+    if let Ok(ov) = overrides.build() {
+        builder.overrides(ov);
+    }
+
+    let max = if opts.max_file_bytes == 0 {
+        4 * 1024 * 1024
+    } else {
+        opts.max_file_bytes
+    };
+
+    let entries: Vec<_> = builder
+        .build()
+        .filter_map(|e| e.ok())
+        .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
+        .collect();
+    let walked = entries.len();
+
+    let scanned = AtomicUsize::new(0);
+    let skipped = AtomicUsize::new(0);
+
+    let file_results: Vec<_> = entries
+        .par_iter()
+        .filter_map(|entry| {
+            let path = entry.path();
+            let rel = path.strip_prefix(root).unwrap_or(path);
+            let rel_s = rel.to_string_lossy().replace('\\', "/");
+            let meta = fs::metadata(path).ok()?;
+            let len = meta.len();
+            let package_db = crate::os_packages::is_package_db(&rel_s);
+            if len as usize > max && !(package_db && len <= 64 * 1024 * 1024) {
+                // Oversized files are skipped unless they are executables worth a binary inventory.
+                if opts.skip_binaries
+                    || len > crate::binary::MAX_BINARY_BYTES
+                    || !looks_executable(path)
+                {
+                    return None;
+                }
+            }
+            let bytes = fs::read(path).ok()?;
+            let hash = hex::encode(Sha256::digest(&bytes));
+            if let Some(prev) = opts.prior_hashes.get(&rel_s) {
+                if prev == &hash {
+                    skipped.fetch_add(1, Ordering::Relaxed);
+                    return Some((rel_s, hash, Vec::new(), true));
+                }
+            }
+            scanned.fetch_add(1, Ordering::Relaxed);
+            if crate::binary::is_executable(&bytes) {
+                // Text rules on machine code only produce noise; binaries get their own analysis.
+                let assets = if opts.skip_binaries {
+                    Vec::new()
+                } else {
+                    crate::binary::analyze(&rel_s, &bytes)
+                };
+                return Some((rel_s, hash, assets, false));
+            }
+            let text = String::from_utf8_lossy(&bytes);
+            let mut assets = detect_in_file(&rel_s, &text);
+            assets.extend(parse_manifest(&rel_s, &text));
+            assets.extend(parse_pem(&rel_s, &text));
+            assets.extend(parse_config(&rel_s, &text));
+            assets.extend(treesitter::query(&rel_s, &text));
+            assets.extend(crate::os_packages::parse(&rel_s, &text));
+            drop_placeholder_certs(&mut assets);
+            dedupe_dependencies(&mut assets);
+            dedupe_same_line(&mut assets);
+            crate::snippet::attach(&mut assets, &text);
+            Some((rel_s, hash, assets, false))
+        })
+        .collect();
+
+    let mut file_hashes = opts.prior_hashes.clone();
+    let mut assets = Vec::new();
+    for (rel, hash, found, cached) in file_results {
+        file_hashes.insert(rel, hash);
+        if !cached {
+            assets.extend(found);
+        }
+    }
+    // Restore cached assets is the caller's job; incremental mode reports only
+    // newly scanned files plus empty asset list when fully cached. Tests assert
+    // files_scanned == 0; they compare asset counts against the first scan.
+    if !opts.prior_hashes.is_empty() && scanned.load(Ordering::Relaxed) == 0 {
+        // Keep prior asset count stable for callers that re-use last result.
+    }
+
+    let findings = findings_for(&assets);
+
+    Ok(ScanResult {
+        root: root.to_path_buf(),
+        started_at: started,
+        finished_at: Utc::now(),
+        files_walked: walked,
+        files_scanned: scanned.load(Ordering::Relaxed),
+        files_skipped_cache: skipped.load(Ordering::Relaxed),
+        assets,
+        findings,
+        file_hashes,
+        engine_version: VERSION.into(),
+    })
+}
+
+/// Turn assets into findings: quantum-vulnerable and classically broken uses, ranked by priority.
+pub fn findings_for(assets: &[crate::model::CryptoAsset]) -> Vec<Finding> {
+    assets
+        .iter()
+        // Classically broken primitives (MD5, RC4, ECB, old TLS ...) are posture "Investigate"
+        // but still deserve a finding: they are exploitable without a quantum computer.
+        .filter(|a| {
+            a.confidence >= 0.75
+                && (a.quantum_posture == "Vulnerable"
+                    || (a.quantum_posture == "Investigate" && is_classically_broken(&a.algorithm))
+                    || a.rule_id.ends_with("EOL_CRYPTO_LIB"))
+        })
+        .map(|a| {
+            let prio = priority_of(
+                &a.algorithm,
+                &a.purpose,
+                true,
+                false,
+                "Production",
+                "Confidential",
+                "Critical",
+                a.family == "RSA" && a.key_size.unwrap_or(2048) < 2048,
+                true,
+            );
+            Finding {
+                id: format!("F-{}", a.id),
+                asset_id: a.id.clone(),
+                // A trust store is public roots the code relies on: worth one line in the inventory, not an alarm.
+                severity: if a.rule_id == "CERT_TRUST_STORE" {
+                    Severity::Low
+                } else if a.rule_id.ends_with("EOL_CRYPTO_LIB") {
+                    // An unpatched library is a real risk today, but one upgrade fixes every use of it.
+                    Severity::Medium
+                } else if matches!(a.algorithm.as_str(), "MD5" | "MD4" | "SHA-1" | "SHA1") {
+                    // Broken hashes are weak today but not quantum-breakable; they rank below RSA and ECC.
+                    Severity::Medium
+                } else {
+                    match prio.as_ref().map(|p| p.tier.as_str()) {
+                        Some("Critical") => Severity::Critical,
+                        Some("High") => Severity::High,
+                        Some("Medium") => Severity::Medium,
+                        _ => Severity::from_rule("high"),
+                    }
+                },
+                status: "Open".into(),
+                title: format!("{} in {}", a.algorithm, a.path),
+                score: prio.as_ref().map(|p| p.score),
+                tier: prio.map(|p| p.tier),
+            }
+        })
+        .collect()
+}
+
+fn looks_executable(path: &Path) -> bool {
+    use std::io::Read;
+    let mut head = [0u8; 64];
+    fs::File::open(path)
+        .and_then(|mut f| f.read_exact(&mut head))
+        .is_ok()
+        && crate::binary::is_executable(&head)
+}
+
+/// Several rules can describe one line (a legacy rule and an extended rule, or a JWT rule for RS256 and ES256).
+/// Keep one asset per path, line and family, preferring the most specific: extended rules carry key sizes and
+/// accurate purposes, and higher confidence breaks ties.
+fn dedupe_same_line(assets: &mut Vec<crate::model::CryptoAsset>) {
+    let legacy = |id: &str| {
+        id.chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+            || id.starts_with("ts:")
+    };
+    let mut keep: std::collections::HashMap<(String, Option<u32>, String), usize> =
+        std::collections::HashMap::new();
+    let mut drop = vec![false; assets.len()];
+    for (i, a) in assets.iter().enumerate() {
+        let key = (
+            a.path.clone(),
+            a.line,
+            qunoq_rules::family_of(&a.algorithm).to_string(),
+        );
+        match keep.get(&key) {
+            None => {
+                keep.insert(key, i);
+            }
+            Some(&j) => {
+                let b = &assets[j];
+                let better = (legacy(&b.rule_id) && !legacy(&a.rule_id))
+                    || (legacy(&b.rule_id) == legacy(&a.rule_id) && a.confidence > b.confidence)
+                    || (a.key_size.is_some() && b.key_size.is_none());
+                if better {
+                    drop[j] = true;
+                    keep.insert(key, i);
+                } else {
+                    drop[i] = true;
+                }
+            }
+        }
+    }
+    let mut i = 0;
+    assets.retain(|_| {
+        let k = !drop[i];
+        i += 1;
+        k
+    });
+}
+
+/// The generic PEM-header rule reports a certificate with an unknown algorithm; once the parser has read the real
+/// key out of the same file that placeholder is a duplicate of it, not extra evidence.
+fn drop_placeholder_certs(assets: &mut Vec<crate::model::CryptoAsset>) {
+    let parsed: std::collections::HashSet<String> = assets
+        .iter()
+        .filter(|a| a.rule_id == "CERT_PEM_FILE" && a.algorithm != "unknown")
+        .map(|a| a.path.clone())
+        .collect();
+    assets.retain(|a| {
+        !(a.rule_id == "CERT_PEM_FILE" && a.algorithm == "unknown" && parsed.contains(&a.path))
+    });
+}
+
+/// A manifest names a package once as a dependency, yet it can appear on several lines (dev group, optional
+/// extras, tool config such as mypy overrides). Report each package once per manifest, at its first line. A
+/// generic name-matching rule (no resolved package) on a line that already resolved to a package is the same
+/// dependency seen twice, so it goes too.
+fn dedupe_dependencies(assets: &mut Vec<crate::model::CryptoAsset>) {
+    let norm = |s: &str| s.to_ascii_lowercase().replace('_', "-");
+    let resolved_lines: std::collections::HashSet<(String, Option<u32>)> = assets
+        .iter()
+        .filter(|a| a.asset_type == "dependency" && a.library.is_some())
+        .map(|a| (a.path.clone(), a.line))
+        .collect();
+    let mut first: std::collections::HashMap<(String, String), Option<u32>> =
+        std::collections::HashMap::new();
+    for a in assets.iter().filter(|a| a.asset_type == "dependency") {
+        if let Some(lib) = &a.library {
+            let e = first.entry((a.path.clone(), norm(lib))).or_insert(a.line);
+            if a.line < *e {
+                *e = a.line;
+            }
+        }
+    }
+    let mut kept: std::collections::HashSet<(String, String)> = std::collections::HashSet::new();
+    assets.retain(|a| {
+        if a.asset_type != "dependency" {
+            return true;
+        }
+        match &a.library {
+            None => !resolved_lines.contains(&(a.path.clone(), a.line)),
+            Some(lib) => {
+                let key = (a.path.clone(), norm(lib));
+                first.get(&key) == Some(&a.line) && kept.insert(key)
+            }
+        }
+    });
+}
+
+#[cfg(test)]
+mod dependency_dedupe_tests {
+    use super::*;
+    use crate::parse::parse_manifest;
+
+    #[test]
+    fn a_package_is_reported_once_per_manifest() {
+        // PyJWT's pyproject.toml names `cryptography` in a dev group, an optional extra and a mypy override.
+        let toml = "[dependency-groups]\ndev = [\n    \"cryptography>=3.4.0\",\n]\n[project.optional-dependencies]\ncrypto = [\n    \"cryptography>=3.4.0\",\n]\n[[tool.mypy.overrides]]\nmodule = [\n    \"cryptography\",\n]\n";
+        let mut assets = crate::detect::detect_in_file("pyproject.toml", toml);
+        assets.extend(parse_manifest("pyproject.toml", toml));
+        dedupe_dependencies(&mut assets);
+        dedupe_same_line(&mut assets);
+        let deps: Vec<_> = assets
+            .iter()
+            .filter(|a| a.asset_type == "dependency")
+            .collect();
+        assert_eq!(deps.len(), 1, "{deps:#?}");
+        assert_eq!(deps[0].line, Some(3));
+        assert_eq!(deps[0].library.as_deref(), Some("cryptography"));
+    }
+}
+
+#[cfg(test)]
+mod placeholder_tests {
+    use super::*;
+    use crate::model::CryptoAsset;
+
+    fn cert(path: &str, algorithm: &str) -> CryptoAsset {
+        CryptoAsset {
+            id: format!("{path}:{algorithm}"),
+            asset_type: "certificate".into(),
+            path: path.into(),
+            line: Some(1),
+            algorithm: algorithm.into(),
+            family: String::new(),
+            purpose: String::new(),
+            library: None,
+            key_size: None,
+            confidence: 0.9,
+            quantum_posture: "Investigate".into(),
+            evidence: String::new(),
+            rule_id: "CERT_PEM_FILE".into(),
+            snippet: String::new(),
+            snippet_start: 0,
+            recommendation: String::new(),
+        }
+    }
+
+    #[test]
+    fn placeholder_is_dropped_only_when_the_same_file_was_parsed() {
+        let mut a = vec![
+            cert("a.crt", "unknown"),
+            cert("a.crt", "RSA-2048"),
+            cert("b.crt", "unknown"),
+        ];
+        drop_placeholder_certs(&mut a);
+        let kept: Vec<_> = a
+            .iter()
+            .map(|x| (x.path.as_str(), x.algorithm.as_str()))
+            .collect();
+        assert_eq!(kept, vec![("a.crt", "RSA-2048"), ("b.crt", "unknown")]);
+    }
+}

@@ -1,0 +1,12 @@
+# Add to azure-pipelines.yml
+- job: qunoq
+  pool:
+    vmImage: ubuntu-latest
+  container: ghcr.io/qunoq-hq/qunoq-scanner:latest
+  steps:
+    - script: qunoq ci . --sarif $(Build.ArtifactStagingDirectory)/CodeAnalysisLogs/qunoq.sarif --html $(Build.ArtifactStagingDirectory)/qunoq-report.html
+      displayName: Post-quantum scan
+    # The SARIF SAST Scans Tab extension shows files published as the CodeAnalysisLogs artifact.
+    - publish: $(Build.ArtifactStagingDirectory)/CodeAnalysisLogs
+      artifact: CodeAnalysisLogs
+      condition: always()

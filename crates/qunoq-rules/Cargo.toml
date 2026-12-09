@@ -1,0 +1,19 @@
+[package]
+name = "qunoq-rules"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Detection rule packs and algorithm knowledge base"
+
+[dependencies]
+aho-corasick.workspace = true
+once_cell.workspace = true
+regex.workspace = true
+# Literal extraction for per-rule prefilter gates; already in the tree via regex (MIT/Apache-2.0).
+regex-syntax = "=0.8.11"
+serde.workspace = true
+serde_yaml.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+pretty_assertions.workspace = true

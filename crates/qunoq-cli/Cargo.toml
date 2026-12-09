@@ -1,0 +1,36 @@
+[package]
+name = "qunoq-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "qunoq: post-quantum cryptography scanner for code, binaries, container images and TLS/SSH endpoints"
+repository.workspace = true
+homepage.workspace = true
+readme = "../../README.md"
+keywords = ["post-quantum", "cryptography", "cbom", "sarif", "security"]
+categories = ["command-line-utilities", "cryptography"]
+default-run = "qunoq"
+
+[[bin]]
+name = "qunoq"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+chrono = "0.4"
+clap.workspace = true
+globset = "0.4"
+hex = "0.4"
+qunoq-engine.workspace = true
+qunoq-probe = { version = "0.1.0", path = "../qunoq-probe" }
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+tempfile.workspace = true
+toml = "0.8"
+tracing.workspace = true
+tracing-subscriber.workspace = true
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+
+[dev-dependencies]
+tempfile.workspace = true

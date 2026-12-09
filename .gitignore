@@ -1,0 +1,12 @@
+/target
+**/target
+.DS_Store
+.idea
+.vscode/*
+.env
+.env.*
+qunoq.sarif
+qunoq.json
+qunoq.cdx.json
+qunoq-report.html
+qunoq-summary.md

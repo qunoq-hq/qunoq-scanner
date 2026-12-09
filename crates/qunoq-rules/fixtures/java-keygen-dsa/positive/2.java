@@ -1,0 +1,1 @@
+KeyPairGenerator.getInstance("DSA").generateKeyPair();

@@ -1,0 +1,46 @@
+[package]
+name = "qunoq-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "High-performance cryptographic discovery engine"
+
+[features]
+default = []
+treesitter = []
+
+[dependencies]
+tempfile.workspace = true
+aho-corasick.workspace = true
+anyhow.workspace = true
+chrono.workspace = true
+flate2 = "1"
+goblin = "0.9"
+hex.workspace = true
+ignore.workspace = true
+indexmap.workspace = true
+memmap2.workspace = true
+once_cell.workspace = true
+pem.workspace = true
+qunoq-rules.workspace = true
+rayon.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tar = "0.4"
+thiserror.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+x509-parser.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+jsonschema = { version = "0.30", default-features = false }
+pretty_assertions.workspace = true
+proptest.workspace = true
+tempfile.workspace = true
+
+[[bench]]
+name = "scan"
+harness = false

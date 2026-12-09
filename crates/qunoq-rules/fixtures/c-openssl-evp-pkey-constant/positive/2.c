@@ -1,0 +1,1 @@
+pctx = EVP_PKEY_CTX_new_id(NULL, EVP_PKEY_ED25519, NULL);

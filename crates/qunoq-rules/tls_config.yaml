@@ -1,0 +1,143 @@
+# TLS/SSL Configuration Detection Rules
+# These rules detect TLS configuration patterns in various config formats
+
+rules:
+  - id: TLS_RSA_CIPHER
+    title: TLS RSA Cipher Suite Configuration
+    category: tls_config
+    algorithm: RSA
+    severity: high
+    confidence: 0.85
+    patterns:
+      - 'TLS_RSA_WITH_'
+      - 'ssl_ciphers[^\n]*RSA'
+      - 'SSLCipherSuite[^\n]*RSA'
+      - 'cipherSuites[^\n]*RSA'
+      - '"ciphers"[^\n]*RSA'
+    file_patterns:
+      - '\.(conf|cfg|yaml|yml|json|properties|xml)$'
+      - 'nginx\.conf$'
+      - 'httpd\.conf$'
+      - 'apache.*\.conf$'
+    recommendation: >
+      RSA key exchange in TLS is quantum-vulnerable. Migrate to ECDHE-based
+      cipher suites now, and prepare for hybrid PQ/classical cipher suites
+      when they become standardized. Consider TLS 1.3 which excludes RSA key exchange.
+
+  - id: TLS_ECDHE_CIPHER
+    title: TLS ECDHE Cipher Suite Configuration
+    category: tls_config
+    algorithm: ECDH
+    severity: medium
+    confidence: 0.85
+    patterns:
+      - 'TLS_ECDHE_'
+      - 'ECDHE-RSA-'
+      - 'ECDHE-ECDSA-'
+      - 'ssl_ciphers[^\n]*ECDHE'
+    file_patterns:
+      - '\.(conf|cfg|yaml|yml|json|properties)$'
+    recommendation: >
+      ECDHE key exchange provides forward secrecy but is quantum-vulnerable.
+      Monitor for hybrid TLS cipher suites that combine ECDHE with ML-KEM.
+      Consider testing hybrid PQ/classical implementations when available.
+
+  - id: TLS_VERSION_OLD
+    title: Legacy TLS Version Configuration (< 1.2)
+    category: tls_config
+    algorithm: TLS
+    severity: high
+    confidence: 0.90
+    patterns:
+      - 'TLSv1[^.]'
+      - 'TLSv1\.0'
+      - 'TLSv1\.1'
+      - 'SSLv3'
+      - 'ssl_protocols[^\n]*(TLSv1[^.2-3]|SSLv3)'
+      - 'SSLProtocol[^\n]*(TLSv1[^.2-3]|SSLv3)'
+      - 'min.*tls.*version[^\n]*(1\.0|1\.1)'
+      - 'tls\.min[^\n]*(1\.0|1\.1)'
+    file_patterns:
+      - '\.(conf|cfg|yaml|yml|json|properties|xml|env)$'
+    recommendation: >
+      TLS versions below 1.2 are insecure and should be disabled immediately.
+      Upgrade to TLS 1.3 where possible, which removes vulnerable cipher suites
+      and will be the foundation for post-quantum TLS implementations.
+
+  - id: TLS_MIN_VERSION_CONFIG
+    title: TLS Minimum Version Configuration
+    category: tls_config
+    algorithm: TLS
+    severity: info
+    confidence: 0.80
+    patterns:
+      - 'ssl_protocols\s+TLSv1\.[23]'
+      - 'SSLProtocol\s+.*TLSv1\.[23]'
+      - 'tls.*min.*version[^\n]*(1\.2|1\.3)'
+      - 'MinVersion[^\n]*(TLS1[23]|1\.[23])'
+    file_patterns:
+      - '\.(conf|cfg|yaml|yml|json|properties|go|py|js|ts)$'
+    recommendation: >
+      TLS 1.2+ is required minimum. TLS 1.3 is preferred as it removes
+      legacy cipher suites and will be extended for post-quantum cryptography.
+
+  - id: NGINX_SSL_CONFIG
+    title: Nginx SSL/TLS Configuration
+    category: tls_config
+    algorithm: TLS
+    severity: medium
+    confidence: 0.85
+    patterns:
+      - 'ssl_certificate\s+'
+      - 'ssl_certificate_key\s+'
+      - 'ssl_protocols\s+'
+      - 'ssl_ciphers\s+'
+      - 'ssl_prefer_server_ciphers\s+'
+    file_patterns:
+      - 'nginx.*\.conf$'
+      - 'sites-available/'
+      - 'sites-enabled/'
+    recommendation: >
+      Review Nginx SSL configuration for quantum-vulnerable algorithms.
+      Ensure TLS 1.3 is enabled and legacy protocols are disabled.
+      Prepare for hybrid cipher suite configuration when available.
+
+  - id: K8S_INGRESS_TLS
+    title: Kubernetes Ingress TLS Configuration
+    category: tls_config
+    algorithm: TLS
+    severity: medium
+    confidence: 0.80
+    patterns:
+      - 'tls:\s*\n\s*-\s*hosts:'
+      - 'secretName:\s*\S+-tls'
+      - 'cert-manager\.io/cluster-issuer'
+      - 'kubernetes\.io/tls'
+    file_patterns:
+      - '\.(yaml|yml)$'
+      - 'ingress.*\.yaml$'
+    recommendation: >
+      Kubernetes Ingress TLS secrets may contain RSA or EC certificates.
+      Inventory all TLS secrets and their associated certificate algorithms.
+      Plan for certificate rotation to post-quantum algorithms.
+
+  - id: OPENSSL_CONFIG
+    title: OpenSSL Configuration File
+    category: tls_config
+    algorithm: unknown
+    severity: medium
+    confidence: 0.85
+    patterns:
+      - '\[\s*req\s*\]'
+      - 'default_bits\s*='
+      - 'encrypt_key\s*='
+      - 'default_md\s*='
+      - 'distinguished_name\s*='
+    file_patterns:
+      - 'openssl\.cnf$'
+      - 'openssl\.conf$'
+      - '\.openssl\.cnf$'
+    recommendation: >
+      Review OpenSSL configuration for key sizes and algorithms.
+      Ensure RSA keys are at least 2048 bits for near-term security.
+      Plan migration to post-quantum algorithms when OpenSSL supports them.

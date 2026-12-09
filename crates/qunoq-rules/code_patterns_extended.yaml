@@ -1,0 +1,3260 @@
+# Extended rule pack: one entry per source-code rule, each with positive and negative fixtures in
+# fixtures/<rule-id>/. See CONTRIBUTING.md for how to add a rule.
+
+rules:
+  - id: c-cbc-no-auth
+    title: "Cbc no auth (c-cpp)"
+    category: code_pattern
+    algorithm: "AES-CBC"
+    severity: low
+    confidence: 0.55
+    posture: Investigate
+    source_status: review
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: weak-cipher-mode-to-aead
+    languages: ["c", "cpp"]
+    patterns:
+      - "EVP_aes_(?:128|192|256)_cbc\\(\\)"
+    file_patterns:
+      - "\\.(c|h)$"
+      - "\\.(cc|cpp|cxx|hpp|hh|hxx|h)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/sp/800/38/a/final"
+
+  - id: c-cipher-3des
+    title: "Cipher 3des (c-cpp)"
+    category: code_pattern
+    algorithm: "3DES"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["c", "cpp"]
+    patterns:
+      - "EVP_des_ede3(?:_cbc)?\\(\\)"
+    file_patterns:
+      - "\\.(c|h)$"
+      - "\\.(cc|cpp|cxx|hpp|hh|hxx|h)$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: c-cipher-des
+    title: "Cipher des (c-cpp)"
+    category: code_pattern
+    algorithm: "DES"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["c", "cpp"]
+    patterns:
+      - "DES_(?:set_key|ecb_encrypt|cbc_encrypt|ede3_cbc_encrypt)\\("
+    file_patterns:
+      - "\\.(c|h)$"
+      - "\\.(cc|cpp|cxx|hpp|hh|hxx|h)$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: c-cipher-rc4
+    title: "Cipher rc4 (c-cpp)"
+    category: code_pattern
+    algorithm: "RC4"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: stream-cipher
+    usage: encryption
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["c", "cpp"]
+    patterns:
+      - "EVP_rc4\\(\\)"
+    file_patterns:
+      - "\\.(c|h)$"
+      - "\\.(cc|cpp|cxx|hpp|hh|hxx|h)$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: c-dsa-keygen
+    title: "Dsa keygen (c-cpp)"
+    category: code_pattern
+    algorithm: "DSA"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: other
+    remediation_id: classical-signature-to-mldsa
+    languages: ["c", "cpp"]
+    patterns:
+      - "DSA_generate_parameters_ex\\("
+    file_patterns:
+      - "\\.(c|h)$"
+      - "\\.(cc|cpp|cxx|hpp|hh|hxx|h)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: c-ecb-mode
+    title: "Ecb mode (c-cpp)"
+    category: code_pattern
+    algorithm: "AES-ECB"
+    severity: high
+    confidence: 0.85
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: weak-cipher-mode-to-aead
+    languages: ["c", "cpp"]
+    patterns:
+      - "EVP_aes_(?:128|192|256)_ecb\\(\\)"
+    file_patterns:
+      - "\\.(c|h)$"
+      - "\\.(cc|cpp|cxx|hpp|hh|hxx|h)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/sp/800/38/a/final"
+
+  - id: c-hash-md5
+    title: "Hash md5 (c-cpp)"
+    category: code_pattern
+    algorithm: "MD5"
+    severity: medium
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: hash
+    usage: hashing
+    remediation_id: weak-hash-to-sha256
+    languages: ["c", "cpp"]
+    patterns:
+      - "MD5_Init\\("
+    file_patterns:
+      - "\\.(c|h)$"
+      - "\\.(cc|cpp|cxx|hpp|hh|hxx|h)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: c-hash-sha1
+    title: "Hash sha1 (c-cpp)"
+    category: code_pattern
+    algorithm: "SHA-1"
+    severity: medium
+    confidence: 0.85
+    posture: Investigate
+    source_status: weak
+    primitive: hash
+    usage: hashing
+    remediation_id: weak-hash-to-sha256
+    languages: ["c", "cpp"]
+    patterns:
+      - "SHA1\\("
+    file_patterns:
+      - "\\.(c|h)$"
+      - "\\.(cc|cpp|cxx|hpp|hh|hxx|h)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: c-hmac-md5
+    title: "Hmac md5 (c-cpp)"
+    category: code_pattern
+    algorithm: "HMAC-MD5"
+    severity: medium
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: mac
+    usage: other
+    remediation_id: weak-hash-to-sha256
+    languages: ["c", "cpp"]
+    patterns:
+      - "HMAC\\(EVP_md5\\(\\)"
+    file_patterns:
+      - "\\.(c|h)$"
+      - "\\.(cc|cpp|cxx|hpp|hh|hxx|h)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: c-openssl-ec-keygen
+    title: "Openssl ec keygen (c-cpp)"
+    category: code_pattern
+    algorithm: "ECDSA"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: other
+    remediation_id: classical-signature-to-mldsa
+    languages: ["c", "cpp"]
+    patterns:
+      - "EC_KEY_new_by_curve_name\\("
+    file_patterns:
+      - "\\.(c|h)$"
+      - "\\.(cc|cpp|cxx|hpp|hh|hxx|h)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: c-openssl-evp-pkey-constant
+    title: "Openssl evp pkey constant (c-cpp)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.75
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: other
+    usage: other
+    algorithm_group: alg
+    remediation_id: classical-signature-to-mldsa
+    languages: ["c", "cpp"]
+    patterns:
+      - "EVP_PKEY_(?<alg>RSA|EC|ED25519|X25519)\\b"
+    file_patterns:
+      - "\\.(c|h)$"
+      - "\\.(cc|cpp|cxx|hpp|hh|hxx|h)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: c-openssl-rsa-keygen
+    title: "Openssl rsa keygen (c-cpp)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: pke
+    usage: other
+    key_size_group: size
+    remediation_id: classical-pke-to-mlkem
+    languages: ["c", "cpp"]
+    patterns:
+      - "RSA_generate_key_ex\\((?:\\s*\\w+\\s*,\\s*(?<size>\\d+))?"
+    file_patterns:
+      - "\\.(c|h)$"
+      - "\\.(cc|cpp|cxx|hpp|hh|hxx|h)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: c-oqs-pqc
+    title: "Oqs pqc (c-cpp)"
+    category: code_pattern
+    algorithm: "ML-KEM"
+    severity: info
+    confidence: 0.70
+    posture: PQC
+    source_status: pqc
+    primitive: other
+    usage: other
+    remediation_id: pqc-usage-informational
+    languages: ["c", "cpp"]
+    patterns:
+      - "OQS_(?:KEM|SIG)_\\w{1,40}\\("
+    file_patterns:
+      - "\\.(c|h)$"
+      - "\\.(cc|cpp|cxx|hpp|hh|hxx|h)$"
+    refs:
+      - "https://openquantumsafe.org/liboqs/"
+
+  - id: c-pbkdf2-low-iterations
+    title: "Pbkdf2 low iterations (c-cpp)"
+    category: code_pattern
+    algorithm: "PBKDF2-low-iterations"
+    severity: medium
+    confidence: 0.65
+    posture: Investigate
+    source_status: review
+    primitive: kdf
+    usage: other
+    remediation_id: increase-kdf-work-factor
+    languages: ["c", "cpp"]
+    patterns:
+      - "PKCS5_PBKDF2_HMAC\\([^,]{0,80},[^,]{0,80},[^,]{0,80},[^,]{0,80},\\s*(?<alg>[1-9][0-9]{0,3})\\s*,"
+    file_patterns:
+      - "\\.(c|h)$"
+      - "\\.(cc|cpp|cxx|hpp|hh|hxx|h)$"
+    refs:
+      - "https://pages.nist.gov/800-63-3/sp800-63b.html"
+
+  - id: c-sodium-kex-keygen
+    title: "Sodium kex keygen (c-cpp)"
+    category: code_pattern
+    algorithm: "X25519"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: kex
+    usage: key-exchange
+    remediation_id: classical-kex-to-mlkem
+    languages: ["c", "cpp"]
+    patterns:
+      - "crypto_(?:box|kx)_keypair\\("
+    file_patterns:
+      - "\\.(c|h)$"
+      - "\\.(cc|cpp|cxx|hpp|hh|hxx|h)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: c-sodium-sign-keygen
+    title: "Sodium sign keygen (c-cpp)"
+    category: code_pattern
+    algorithm: "Ed25519"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: signing
+    remediation_id: classical-signature-to-mldsa
+    languages: ["c", "cpp"]
+    patterns:
+      - "crypto_sign(?:_ed25519)?_keypair\\("
+    file_patterns:
+      - "\\.(c|h)$"
+      - "\\.(cc|cpp|cxx|hpp|hh|hxx|h)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: c-ssl-old-protocol
+    title: "Ssl old protocol (c-cpp)"
+    category: code_pattern
+    algorithm: "TLS1.0"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: protocol
+    usage: tls
+    algorithm_group: alg
+    remediation_id: tls-min-version-1.2
+    languages: ["c", "cpp"]
+    patterns:
+      - "SSL_CTX_set_min_proto_version\\([^,]{1,60},\\s*(?<alg>SSL3_VERSION|TLS1_VERSION|TLS1_1_VERSION)\\)"
+    file_patterns:
+      - "\\.(c|h)$"
+      - "\\.(cc|cpp|cxx|hpp|hh|hxx|h)$"
+    refs:
+      - "https://datatracker.ietf.org/doc/html/rfc8996"
+
+  - id: cs-cbc-no-auth
+    title: "Cbc no auth (csharp)"
+    category: code_pattern
+    algorithm: "AES-CBC"
+    severity: low
+    confidence: 0.55
+    posture: Investigate
+    source_status: review
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: weak-cipher-mode-to-aead
+    languages: ["csharp"]
+    patterns:
+      - "CipherMode\\.CBC\\b"
+    file_patterns:
+      - "\\.cs$"
+    refs:
+      - "https://csrc.nist.gov/pubs/sp/800/38/a/final"
+
+  - id: cs-cipher-des
+    title: "Cipher des (csharp)"
+    category: code_pattern
+    algorithm: "DES"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["csharp"]
+    patterns:
+      - "(?:\\bDES\\.Create\\(|DESCryptoServiceProvider\\()"
+    file_patterns:
+      - "\\.cs$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: cs-cipher-rc2
+    title: "Cipher rc2 (csharp)"
+    category: code_pattern
+    algorithm: "RC2"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["csharp"]
+    patterns:
+      - "(?:RC2\\.Create\\(|RC2CryptoServiceProvider\\()"
+    file_patterns:
+      - "\\.cs$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: cs-cipher-tripledes
+    title: "Cipher tripledes (csharp)"
+    category: code_pattern
+    algorithm: "3DES"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["csharp"]
+    patterns:
+      - "(?:TripleDES\\.Create\\(|TripleDESCryptoServiceProvider\\()"
+    file_patterns:
+      - "\\.cs$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: cs-ecb-mode
+    title: "Ecb mode (csharp)"
+    category: code_pattern
+    algorithm: "AES-ECB"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: weak-cipher-mode-to-aead
+    languages: ["csharp"]
+    patterns:
+      - "CipherMode\\.ECB\\b"
+    file_patterns:
+      - "\\.cs$"
+    refs:
+      - "https://csrc.nist.gov/pubs/sp/800/38/a/final"
+
+  - id: cs-keygen-dsa
+    title: "Keygen dsa (csharp)"
+    category: code_pattern
+    algorithm: "DSA"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: other
+    remediation_id: classical-signature-to-mldsa
+    languages: ["csharp"]
+    patterns:
+      - "(?:DSA\\.Create\\(|DSACryptoServiceProvider\\()"
+    file_patterns:
+      - "\\.cs$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: cs-keygen-ecdsa
+    title: "Keygen ecdsa (csharp)"
+    category: code_pattern
+    algorithm: "DSA"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: other
+    remediation_id: classical-signature-to-mldsa
+    languages: ["csharp"]
+    patterns:
+      - "ECDsa\\.Create\\("
+    file_patterns:
+      - "\\.cs$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: cs-keygen-rsa
+    title: "Keygen rsa (csharp)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: pke
+    usage: other
+    key_size_group: size
+    remediation_id: classical-pke-to-mlkem
+    languages: ["csharp"]
+    patterns:
+      - "RSA\\.Create\\((?:\\s*(?<size>\\d+))?"
+    file_patterns:
+      - "\\.cs$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: cs-pbkdf2-low-iterations
+    title: "Pbkdf2 low iterations (csharp)"
+    category: code_pattern
+    algorithm: "PBKDF2-low-iterations"
+    severity: medium
+    confidence: 0.65
+    posture: Investigate
+    source_status: review
+    primitive: kdf
+    usage: other
+    remediation_id: increase-kdf-work-factor
+    languages: ["csharp"]
+    patterns:
+      - "Rfc2898DeriveBytes\\([^,]{0,80},[^,]{0,80},\\s*(?<alg>[1-9][0-9]{0,3})\\s*[,)]"
+    file_patterns:
+      - "\\.cs$"
+    refs:
+      - "https://pages.nist.gov/800-63-3/sp800-63b.html"
+
+  - id: cs-tls-old-protocol
+    title: "Tls old protocol (csharp)"
+    category: code_pattern
+    algorithm: "TLS1.0"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: protocol
+    usage: tls
+    algorithm_group: alg
+    remediation_id: tls-min-version-1.2
+    languages: ["csharp"]
+    patterns:
+      - "SslProtocols\\.(?<alg>Ssl2|Ssl3|Tls11|Tls)\\b"
+    file_patterns:
+      - "\\.cs$"
+    refs:
+      - "https://datatracker.ietf.org/doc/html/rfc8996"
+
+  - id: cs-weak-hash
+    title: "Weak hash (csharp)"
+    category: code_pattern
+    algorithm: "MD5"
+    severity: medium
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: hash
+    usage: hashing
+    algorithm_group: alg
+    remediation_id: weak-hash-to-sha256
+    languages: ["csharp"]
+    patterns:
+      - "(?<alg>MD5|SHA1)\\.Create\\("
+    file_patterns:
+      - "\\.cs$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: go-cbc-no-auth
+    title: "Cbc no auth (go)"
+    category: code_pattern
+    algorithm: "AES-CBC"
+    severity: low
+    confidence: 0.55
+    posture: Investigate
+    source_status: review
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: weak-cipher-mode-to-aead
+    languages: ["go"]
+    patterns:
+      - "cipher\\.NewCBC(?:Encrypter|Decrypter)\\("
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://csrc.nist.gov/pubs/sp/800/38/a/final"
+
+  - id: go-cipher-3des
+    title: "Cipher 3des (go)"
+    category: code_pattern
+    algorithm: "3DES"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["go"]
+    patterns:
+      - "des\\.NewTripleDESCipher\\("
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: go-cipher-des
+    title: "Cipher des (go)"
+    category: code_pattern
+    algorithm: "DES"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["go"]
+    patterns:
+      - "des\\.NewCipher\\("
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: go-cipher-rc4
+    title: "Cipher rc4 (go)"
+    category: code_pattern
+    algorithm: "RC4"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: stream-cipher
+    usage: encryption
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["go"]
+    patterns:
+      - "rc4\\.NewCipher\\("
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: go-ecb-mode
+    title: "Ecb mode (go)"
+    category: code_pattern
+    algorithm: "AES-ECB"
+    severity: high
+    confidence: 0.80
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: weak-cipher-mode-to-aead
+    languages: ["go"]
+    patterns:
+      - "NewECBEncrypter\\("
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://csrc.nist.gov/pubs/sp/800/38/a/final"
+
+  - id: go-keygen-dsa
+    title: "Keygen dsa (go)"
+    category: code_pattern
+    algorithm: "DSA"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: other
+    remediation_id: classical-signature-to-mldsa
+    languages: ["go"]
+    patterns:
+      - "dsa\\.GenerateParameters\\("
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: go-keygen-ecdh
+    title: "Keygen ecdh (go)"
+    category: code_pattern
+    algorithm: "ECDH"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: kex
+    usage: key-exchange
+    remediation_id: classical-kex-to-mlkem
+    languages: ["go"]
+    patterns:
+      - "(?:ecdh\\.P256|ecdh\\.P384|ecdh\\.P521|ecdh\\.X25519)\\(\\)"
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: go-keygen-ecdsa
+    title: "Keygen ecdsa (go)"
+    category: code_pattern
+    algorithm: "ECDSA"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: other
+    remediation_id: classical-signature-to-mldsa
+    languages: ["go"]
+    patterns:
+      - "ecdsa\\.GenerateKey\\("
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: go-keygen-ed25519
+    title: "Keygen ed25519 (go)"
+    category: code_pattern
+    algorithm: "Ed25519"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: other
+    remediation_id: classical-signature-to-mldsa
+    languages: ["go"]
+    patterns:
+      - "ed25519\\.GenerateKey\\("
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: go-eddsa-import
+    title: "EdDSA package import (go)"
+    category: code_pattern
+    algorithm: "Ed25519"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: signing
+    algorithm_group: alg
+    remediation_id: classical-signature-to-mldsa
+    languages: ["go"]
+    # Only an import spec: the quoted path must end the line (optionally aliased or followed by a comment),
+    # so string literals inside expressions, docs and comments do not count.
+    patterns:
+      - "\"(?:crypto|golang\\.org/x/crypto|github\\.com/cloudflare/circl/sign)/(?<alg>ed25519|ed448)\"\\s*(?://.*)?$"
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/186-5/final"
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: go-eddsa-sign-verify
+    title: "EdDSA sign/verify (go)"
+    category: code_pattern
+    algorithm: "Ed25519"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: signing
+    algorithm_group: alg
+    remediation_id: classical-signature-to-mldsa
+    languages: ["go"]
+    # GenerateKey is covered by go-keygen-ed25519.
+    patterns:
+      - "\\b(?<alg>ed25519|ed448)\\.(?:Sign|Verify|VerifyWithOptions|NewKeyFromSeed)\\("
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/186-5/final"
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: go-keygen-rsa
+    title: "Keygen rsa (go)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: pke
+    usage: other
+    key_size_group: size
+    remediation_id: classical-pke-to-mlkem
+    languages: ["go"]
+    patterns:
+      - "rsa\\.GenerateKey\\((?:\\s*[^,]{0,40},\\s*(?<size>\\d+))?"
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: go-mac-hmac-md5
+    title: "Mac hmac md5 (go)"
+    category: code_pattern
+    algorithm: "HMAC-MD5"
+    severity: medium
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: mac
+    usage: other
+    remediation_id: weak-hash-to-sha256
+    languages: ["go"]
+    patterns:
+      - "hmac\\.New\\(md5\\.New"
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: go-pbkdf2-low-iterations
+    title: "Pbkdf2 low iterations (go)"
+    category: code_pattern
+    algorithm: "PBKDF2-low-iterations"
+    severity: medium
+    confidence: 0.65
+    posture: Investigate
+    source_status: review
+    primitive: kdf
+    usage: other
+    remediation_id: increase-kdf-work-factor
+    languages: ["go"]
+    patterns:
+      - "pbkdf2\\.Key\\([^,]{0,80},[^,]{0,80},\\s*(?<alg>[1-9][0-9]{0,3})\\s*,"
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://pages.nist.gov/800-63-3/sp800-63b.html"
+
+  - id: go-pqc-usage
+    title: "Pqc usage (go)"
+    category: code_pattern
+    algorithm: "ML-KEM"
+    severity: info
+    confidence: 0.70
+    posture: PQC
+    source_status: pqc
+    primitive: other
+    usage: other
+    remediation_id: pqc-usage-informational
+    languages: ["go"]
+    patterns:
+      - "(?:\"crypto/mlkem\"|circl/(?:kem|sign|kyber|dilithium))"
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://pkg.go.dev/crypto/mlkem"
+
+  - id: go-tls-old-protocol
+    title: "Tls old protocol (go)"
+    category: code_pattern
+    algorithm: "TLS1.0"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: protocol
+    usage: tls
+    algorithm_group: alg
+    remediation_id: tls-min-version-1.2
+    languages: ["go"]
+    patterns:
+      - "MinVersion:\\s*tls\\.(?<alg>VersionSSL30|VersionTLS10|VersionTLS11)\\b"
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://datatracker.ietf.org/doc/html/rfc8996"
+
+  - id: go-weak-hash
+    title: "Weak hash (go)"
+    category: code_pattern
+    algorithm: "MD5"
+    severity: medium
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: hash
+    usage: hashing
+    algorithm_group: alg
+    remediation_id: weak-hash-to-sha256
+    languages: ["go"]
+    patterns:
+      - "(?<alg>md5|sha1)\\.New\\(\\)"
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: go-x509-weak-sigalg
+    title: "X509 weak sigalg (go)"
+    category: code_pattern
+    algorithm: "SHA-1"
+    severity: medium
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: hash
+    usage: signing
+    algorithm_group: alg
+    remediation_id: weak-hash-to-sha256
+    languages: ["go"]
+    patterns:
+      - "x509\\.(?<alg>MD5WithRSA|SHA1WithRSA|DSAWithSHA1)\\b"
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: java-bouncycastle-pqc
+    title: "Bouncycastle pqc (java-kotlin)"
+    category: code_pattern
+    algorithm: "ML-KEM"
+    severity: info
+    confidence: 0.70
+    posture: PQC
+    source_status: pqc
+    primitive: other
+    usage: other
+    remediation_id: pqc-usage-informational
+    languages: ["java", "kotlin"]
+    patterns:
+      - "\\b(?:Kyber|Dilithium|MLKEMParameterSpec|MLDSAParameterSpec|SPHINCSPlus)\\w*"
+    file_patterns:
+      - "\\.java$"
+      - "\\.(kt|kts)$"
+    refs:
+      - "https://www.bouncycastle.org/specifications.html"
+
+  - id: java-cbc-no-auth
+    title: "Cbc no auth (java-kotlin)"
+    category: code_pattern
+    algorithm: "AES-CBC"
+    severity: low
+    confidence: 0.55
+    posture: Investigate
+    source_status: review
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: weak-cipher-mode-to-aead
+    languages: ["java", "kotlin"]
+    patterns:
+      - "Cipher\\.getInstance\\(['\"]AES/CBC"
+    file_patterns:
+      - "\\.java$"
+      - "\\.(kt|kts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/sp/800/38/a/final"
+
+  - id: java-cipher-des
+    title: "Cipher des (java-kotlin)"
+    category: code_pattern
+    algorithm: "DES"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["java", "kotlin"]
+    patterns:
+      - "Cipher\\.getInstance\\(['\"]DES[/'\"]"
+    file_patterns:
+      - "\\.java$"
+      - "\\.(kt|kts)$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: java-cipher-ecb
+    title: "Cipher ecb (java-kotlin)"
+    category: code_pattern
+    algorithm: "AES-ECB"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    algorithm_group: alg
+    algorithm_suffix: "-ECB"
+    remediation_id: weak-cipher-mode-to-aead
+    languages: ["java", "kotlin"]
+    patterns:
+      - "Cipher\\.getInstance\\(['\"](?<alg>AES|DESede|DES|TripleDES|Blowfish|RC2|RC5|ARIA|Camellia|SEED|SM4|CAST5|IDEA|Twofish)/ECB"
+    file_patterns:
+      - "\\.java$"
+      - "\\.(kt|kts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/sp/800/38/a/final"
+
+  - id: java-cipher-rc4
+    title: "Cipher rc4 (java-kotlin)"
+    category: code_pattern
+    algorithm: "RC4"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: stream-cipher
+    usage: encryption
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["java", "kotlin"]
+    patterns:
+      - "Cipher\\.getInstance\\(['\"]RC4\\b"
+    file_patterns:
+      - "\\.java$"
+      - "\\.(kt|kts)$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: java-cipher-tripledes
+    title: "Cipher tripledes (java-kotlin)"
+    category: code_pattern
+    algorithm: "3DES"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["java", "kotlin"]
+    patterns:
+      - "Cipher\\.getInstance\\(['\"]DESede\\b"
+    file_patterns:
+      - "\\.java$"
+      - "\\.(kt|kts)$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: java-keygen-dh
+    title: "Keygen dh (java-kotlin)"
+    category: code_pattern
+    algorithm: "DH"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: kex
+    usage: key-exchange
+    remediation_id: classical-kex-to-mlkem
+    languages: ["java", "kotlin"]
+    patterns:
+      - "KeyPairGenerator\\.getInstance\\(['\"]DH['\"]"
+    file_patterns:
+      - "\\.java$"
+      - "\\.(kt|kts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: java-keygen-dsa
+    title: "Keygen dsa (java-kotlin)"
+    category: code_pattern
+    algorithm: "DSA"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: other
+    remediation_id: classical-signature-to-mldsa
+    languages: ["java", "kotlin"]
+    patterns:
+      - "KeyPairGenerator\\.getInstance\\(['\"]DSA['\"]"
+    file_patterns:
+      - "\\.java$"
+      - "\\.(kt|kts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: java-keygen-ec
+    title: "Keygen ec (java-kotlin)"
+    category: code_pattern
+    algorithm: "ECDSA"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: other
+    remediation_id: classical-signature-to-mldsa
+    languages: ["java", "kotlin"]
+    patterns:
+      - "KeyPairGenerator\\.getInstance\\(['\"]EC['\"]"
+    file_patterns:
+      - "\\.java$"
+      - "\\.(kt|kts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: java-keygen-rsa
+    title: "Keygen rsa (java-kotlin)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: pke
+    usage: other
+    remediation_id: classical-pke-to-mlkem
+    languages: ["java", "kotlin"]
+    patterns:
+      - "KeyPairGenerator\\.getInstance\\(['\"]RSA['\"]"
+    file_patterns:
+      - "\\.java$"
+      - "\\.(kt|kts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: java-mac-hmac-md5
+    title: "Mac hmac md5 (java-kotlin)"
+    category: code_pattern
+    algorithm: "HMAC-MD5"
+    severity: medium
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: mac
+    usage: other
+    remediation_id: weak-hash-to-sha256
+    languages: ["java", "kotlin"]
+    patterns:
+      - "Mac\\.getInstance\\(['\"]HmacMD5['\"]"
+    file_patterns:
+      - "\\.java$"
+      - "\\.(kt|kts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: java-pbkdf2-low-iterations
+    title: "Pbkdf2 low iterations (java-kotlin)"
+    category: code_pattern
+    algorithm: "PBKDF2-low-iterations"
+    severity: medium
+    confidence: 0.65
+    posture: Investigate
+    source_status: review
+    primitive: kdf
+    usage: other
+    remediation_id: increase-kdf-work-factor
+    languages: ["java", "kotlin"]
+    patterns:
+      - "PBEKeySpec\\([^,]{0,80},[^,]{0,80},\\s*(?<alg>[1-9][0-9]{0,3})\\s*,"
+    file_patterns:
+      - "\\.java$"
+      - "\\.(kt|kts)$"
+    refs:
+      - "https://pages.nist.gov/800-63-3/sp800-63b.html"
+
+  - id: java-securerandom-sha1prng
+    title: "Securerandom sha1prng (java-kotlin)"
+    category: code_pattern
+    algorithm: "Insecure-RNG"
+    severity: low
+    confidence: 0.55
+    posture: Investigate
+    source_status: review
+    primitive: rng
+    usage: other
+    remediation_id: insecure-random-to-csprng
+    languages: ["java", "kotlin"]
+    patterns:
+      - "SecureRandom\\.getInstance\\(['\"]SHA1PRNG['\"]"
+    file_patterns:
+      - "\\.java$"
+      - "\\.(kt|kts)$"
+    refs:
+      - "https://docs.oracle.com/en/java/javase/21/security/java-cryptography-architecture-jca-reference-guide.html"
+
+  - id: java-signature-classical
+    title: "Signature classical (java-kotlin)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: signing
+    algorithm_group: alg
+    remediation_id: classical-signature-to-mldsa
+    languages: ["java", "kotlin"]
+    patterns:
+      - "Signature\\.getInstance\\(['\"](?<alg>\\w*with(?:RSA|ECDSA|DSA))['\"]\\)"
+    file_patterns:
+      - "\\.java$"
+      - "\\.(kt|kts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: java-tls-old-protocol
+    title: "Tls old protocol (java-kotlin)"
+    category: code_pattern
+    algorithm: "TLS1.0"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: protocol
+    usage: tls
+    algorithm_group: alg
+    remediation_id: tls-min-version-1.2
+    languages: ["java", "kotlin"]
+    patterns:
+      - "SSLContext\\.getInstance\\(['\"](?<alg>SSLv2|SSLv3|TLSv1|TLSv1\\.1)['\"]\\)"
+    file_patterns:
+      - "\\.java$"
+      - "\\.(kt|kts)$"
+    refs:
+      - "https://datatracker.ietf.org/doc/html/rfc8996"
+
+  - id: java-weak-hash
+    title: "Weak hash (java-kotlin)"
+    category: code_pattern
+    algorithm: "MD5"
+    severity: medium
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: hash
+    usage: hashing
+    algorithm_group: alg
+    remediation_id: weak-hash-to-sha256
+    languages: ["java", "kotlin"]
+    patterns:
+      - "MessageDigest\\.getInstance\\(['\"](?<alg>MD5|SHA-1|SHA1)['\"]\\)"
+    file_patterns:
+      - "\\.java$"
+      - "\\.(kt|kts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: js-bcryptjs-cost-low
+    title: "Bcryptjs cost low (js-ts)"
+    category: code_pattern
+    algorithm: "bcrypt-low-cost"
+    severity: medium
+    confidence: 0.60
+    posture: Investigate
+    source_status: review
+    primitive: kdf
+    usage: other
+    remediation_id: increase-kdf-work-factor
+    languages: ["js", "ts"]
+    patterns:
+      - "bcrypt\\.(?:(?:hash|hashSync)\\([^,()]{0,80},|genSalt(?:Sync)?\\()\\s*(?<alg>[1-9])\\s*[,)]"
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://pages.nist.gov/800-63-3/sp800-63b.html"
+
+  - id: js-cbc-no-auth
+    title: "Cbc no auth (js-ts)"
+    category: code_pattern
+    algorithm: "AES-CBC"
+    severity: low
+    confidence: 0.70
+    posture: Investigate
+    source_status: review
+    primitive: block-cipher
+    usage: encryption
+    algorithm_group: alg
+    remediation_id: weak-cipher-mode-to-aead
+    languages: ["js", "ts"]
+    patterns:
+      - "createCipheriv\\(['\"](?<alg>aes-(?:128|192|256)-cbc)['\"]"
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/sp/800/38/d/final"
+
+  - id: js-cipher-3des
+    title: "Cipher 3des (js-ts)"
+    category: code_pattern
+    algorithm: "3DES"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    algorithm_group: alg
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["js", "ts"]
+    patterns:
+      - "createCipheriv\\(['\"](?<alg>des-ede3)['\"]"
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: js-cipher-des
+    title: "Cipher des (js-ts)"
+    category: code_pattern
+    algorithm: "DES"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    algorithm_group: alg
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["js", "ts"]
+    patterns:
+      - "createCipheriv\\(['\"](?<alg>des(?:-ede3?)?-(?:cbc|ecb))['\"]"
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: js-cipher-ecb
+    title: "Cipher ecb (js-ts)"
+    category: code_pattern
+    algorithm: "AES-ECB"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    algorithm_group: alg
+    remediation_id: weak-cipher-mode-to-aead
+    languages: ["js", "ts"]
+    patterns:
+      - "createCipheriv\\(['\"](?<alg>aes-(?:128|192|256)-ecb)['\"]"
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/sp/800/38/a/final"
+
+  - id: js-cipher-rc4
+    title: "Cipher rc4 (js-ts)"
+    category: code_pattern
+    algorithm: "RC4"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: stream-cipher
+    usage: encryption
+    algorithm_group: alg
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["js", "ts"]
+    patterns:
+      - "createCipheriv\\(['\"](?<alg>rc4)['\"]"
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: js-dsa-keygen
+    title: "Dsa keygen (js-ts)"
+    category: code_pattern
+    algorithm: "DSA"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: signing
+    remediation_id: classical-signature-to-mldsa
+    languages: ["js", "ts"]
+    patterns:
+      - "generateKeyPair(?:Sync)?\\(['\"]dsa['\"]"
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: js-elliptic-ec
+    title: "Elliptic ec (js-ts)"
+    category: code_pattern
+    algorithm: "ECDSA"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: signing
+    algorithm_group: alg
+    remediation_id: classical-signature-to-mldsa
+    languages: ["js", "ts"]
+    patterns:
+      - "new\\s+elliptic\\.ec\\(['\"](?<alg>secp256k1|p256|p384|p521)['\"]"
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: js-forge-md5
+    title: "Forge md5 (js-ts)"
+    category: code_pattern
+    algorithm: "MD5"
+    severity: medium
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: hash
+    usage: hashing
+    remediation_id: weak-hash-to-sha256
+    languages: ["js", "ts"]
+    patterns:
+      - "forge\\.md5\\.create\\(\\)"
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: js-forge-rsa-keygen
+    title: "Forge rsa keygen (js-ts)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: pke
+    usage: other
+    remediation_id: classical-pke-to-mlkem
+    languages: ["js", "ts"]
+    patterns:
+      - "forge\\.pki\\.rsa\\.generateKeyPair"
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: js-forge-sha1
+    title: "Forge sha1 (js-ts)"
+    category: code_pattern
+    algorithm: "SHA-1"
+    severity: medium
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: hash
+    usage: hashing
+    algorithm_group: alg
+    remediation_id: weak-hash-to-sha256
+    languages: ["js", "ts"]
+    patterns:
+      - "forge\\.md\\.(?<alg>sha1)\\.create\\("
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: js-hash-sha1-webcrypto
+    title: "Hash sha1 webcrypto (js-ts)"
+    category: code_pattern
+    algorithm: "SHA-1"
+    severity: medium
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: hash
+    usage: hashing
+    remediation_id: weak-hash-to-sha256
+    languages: ["js", "ts"]
+    patterns:
+      - "subtle\\.digest\\(['\"](?<alg>SHA-1)['\"]"
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: js-jwt-asymmetric
+    title: "Jwt asymmetric (js-ts)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: signing
+    algorithm_group: alg
+    remediation_id: classical-signature-to-mldsa
+    languages: ["js", "ts"]
+    patterns:
+      - "algorithm:\\s*['\"](?<alg>RS256|RS384|RS512|PS256|PS384|PS512|ES256|ES384|ES512)['\"]"
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: js-jwt-es256k
+    title: "Jwt es256k (js-ts)"
+    category: code_pattern
+    algorithm: "ECDSA-secp256k1"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: signing
+    algorithm_group: alg
+    remediation_id: classical-signature-to-mldsa
+    languages: ["js", "ts"]
+    patterns:
+      - "algorithm:\\s*['\"](?<alg>ES256K)['\"]"
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: js-jwt-hmac
+    title: "Jwt hmac (js-ts)"
+    category: code_pattern
+    algorithm: "HMAC-SHA256"
+    severity: info
+    confidence: 0.70
+    posture: Safe
+    source_status: safe
+    primitive: mac
+    usage: signing
+    algorithm_group: alg
+    remediation_id: jwt-hmac-safe-info
+    languages: ["js", "ts"]
+    patterns:
+      - "algorithm:\\s*['\"](?<alg>HS256|HS384|HS512)['\"]"
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://datatracker.ietf.org/doc/html/rfc8725"
+
+  - id: js-jwt-none
+    title: "Jwt none (js-ts)"
+    category: code_pattern
+    algorithm: "JWT-none"
+    severity: critical
+    confidence: 0.80
+    posture: Investigate
+    source_status: weak
+    primitive: signature
+    usage: signing
+    algorithm_group: alg
+    remediation_id: jwt-none-alg-forbidden
+    languages: ["js", "ts"]
+    patterns:
+      - "algorithm:\\s*['\"](?<alg>none)['\"]"
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://datatracker.ietf.org/doc/html/rfc8725#section-3.1"
+
+  - id: js-keygen-ec
+    title: "Keygen ec (js-ts)"
+    category: code_pattern
+    algorithm: "ECDSA"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: other
+    key_size_group: size
+    remediation_id: classical-signature-to-mldsa
+    languages: ["js", "ts"]
+    patterns:
+      - "crypto\\.generateKeyPair(?:Sync)?\\(\\s*['\"]ec['\"](?:[^)]{0,80}?namedCurve:\\s*['\"](?<size>[A-Za-z0-9_-]+)['\"])?"
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: js-keygen-ed25519
+    title: "Keygen ed25519 (js-ts)"
+    category: code_pattern
+    algorithm: "Ed25519"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: other
+    remediation_id: classical-signature-to-mldsa
+    languages: ["js", "ts"]
+    patterns:
+      - "crypto\\.generateKeyPair(?:Sync)?\\(\\s*['\"]ed25519['\"]"
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: js-keygen-rsa
+    title: "Keygen rsa (js-ts)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: pke
+    usage: other
+    key_size_group: size
+    remediation_id: classical-pke-to-mlkem
+    languages: ["js", "ts"]
+    patterns:
+      - "crypto\\.generateKeyPair(?:Sync)?\\(\\s*['\"]rsa['\"](?:[^)]{0,80}?modulusLength:\\s*(?<size>\\d+))?"
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: js-keygen-x25519
+    title: "Keygen x25519 (js-ts)"
+    category: code_pattern
+    algorithm: "X25519"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: kex
+    usage: key-exchange
+    remediation_id: classical-kex-to-mlkem
+    languages: ["js", "ts"]
+    patterns:
+      - "crypto\\.generateKeyPair(?:Sync)?\\(\\s*['\"]x25519['\"]"
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: js-math-random-near-secret
+    title: "Math random near secret (js-ts)"
+    category: code_pattern
+    algorithm: "Insecure-RNG"
+    severity: medium
+    confidence: 0.40
+    posture: Investigate
+    source_status: review
+    primitive: rng
+    usage: other
+    remediation_id: insecure-random-to-csprng
+    languages: ["js", "ts"]
+    patterns:
+      - "(?:key|token|secret|nonce|salt)[A-Za-z0-9_]{0,24}\\s{0,10}=\\s{0,10}Math\\.random\\(\\)"
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://nodejs.org/api/crypto.html#cryptorandombytessize-callback"
+
+  - id: js-pbkdf2-low-iterations
+    title: "Pbkdf2 low iterations (js-ts)"
+    category: code_pattern
+    algorithm: "PBKDF2-low-iterations"
+    severity: medium
+    confidence: 0.65
+    posture: Investigate
+    source_status: review
+    primitive: kdf
+    usage: other
+    remediation_id: increase-kdf-work-factor
+    languages: ["js", "ts"]
+    patterns:
+      - "pbkdf2(?:Sync)?\\([^,]{1,80},[^,]{1,80},\\s*(?<alg>[1-9][0-9]{0,3})\\s*,"
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://pages.nist.gov/800-63-3/sp800-63b.html"
+
+  - id: js-tls-ciphers-weak
+    title: "Tls ciphers weak (js-ts)"
+    category: code_pattern
+    algorithm: "TLS1.0"
+    severity: high
+    confidence: 0.80
+    posture: Investigate
+    source_status: weak
+    primitive: protocol
+    usage: tls
+    algorithm_group: alg
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["js", "ts"]
+    patterns:
+      - "ciphers:\\s*['\"][^'\"]*(?<alg>RC4|DES|MD5)"
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: js-tls-old-protocol
+    title: "Tls old protocol (js-ts)"
+    category: code_pattern
+    algorithm: "TLS1.0"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: protocol
+    usage: tls
+    algorithm_group: alg
+    remediation_id: tls-min-version-1.2
+    languages: ["js", "ts"]
+    patterns:
+      - "minVersion:\\s*['\"](?<alg>TLSv1(?:\\.1)?)['\"]"
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://datatracker.ietf.org/doc/html/rfc8996"
+
+  - id: js-weak-hash
+    title: "Weak hash (js-ts)"
+    category: code_pattern
+    algorithm: "MD5"
+    severity: medium
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: hash
+    usage: hashing
+    algorithm_group: alg
+    remediation_id: weak-hash-to-sha256
+    languages: ["js", "ts"]
+    patterns:
+      - "createHash\\(['\"](?<alg>md5|sha1)['\"]\\)"
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: js-webcrypto-asymmetric
+    title: "Webcrypto asymmetric (js-ts)"
+    category: code_pattern
+    algorithm: "bcrypt-low-cost"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: other
+    usage: other
+    remediation_id: classical-signature-to-mldsa
+    languages: ["js", "ts"]
+    patterns:
+      - "subtle\\.generateKey\\(\\s*\\{\\s*name:\\s*['\"](?<alg>RSASSA-PKCS1-v1_5|RSA-OAEP|RSA-PSS|ECDSA|ECDH|Ed25519|X25519)['\"]"
+    file_patterns:
+      - "\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: php-bcrypt-cost-low
+    title: "Bcrypt cost low (php)"
+    category: code_pattern
+    algorithm: "bcrypt-low-cost"
+    severity: medium
+    confidence: 0.60
+    posture: Investigate
+    source_status: review
+    primitive: kdf
+    usage: other
+    remediation_id: increase-kdf-work-factor
+    languages: ["php"]
+    patterns:
+      - "password_hash\\([^,]{0,80},\\s*PASSWORD_BCRYPT\\s*,\\s*\\[\\s*['\"]cost['\"]\\s*=>\\s*(?<alg>[1-9])\\s*[,\\]]"
+    file_patterns:
+      - "\\.php$"
+    refs:
+      - "https://pages.nist.gov/800-63-3/sp800-63b.html"
+
+  - id: php-cbc-no-auth
+    title: "Cbc no auth (php)"
+    category: code_pattern
+    algorithm: "AES-CBC"
+    severity: low
+    confidence: 0.55
+    posture: Investigate
+    source_status: review
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: weak-cipher-mode-to-aead
+    languages: ["php"]
+    patterns:
+      - "openssl_encrypt\\([^,]{0,80},\\s*['\"]aes-(?:128|192|256)-cbc['\"]"
+    file_patterns:
+      - "\\.php$"
+    refs:
+      - "https://csrc.nist.gov/pubs/sp/800/38/a/final"
+
+  - id: php-cipher-weak
+    title: "Cipher weak (php)"
+    category: code_pattern
+    algorithm: "DES"
+    severity: high
+    confidence: 0.80
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    algorithm_group: alg
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["php"]
+    patterns:
+      - "openssl_encrypt\\([^,]{0,80},\\s*['\"](?<alg>des-ecb|des-cbc|rc4)['\"]"
+    file_patterns:
+      - "\\.php$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: php-ecb-mode
+    title: "Ecb mode (php)"
+    category: code_pattern
+    algorithm: "AES-ECB"
+    severity: high
+    confidence: 0.85
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: weak-cipher-mode-to-aead
+    languages: ["php"]
+    patterns:
+      - "openssl_encrypt\\([^,]{0,80},\\s*['\"]aes-(?:128|192|256)-ecb['\"]"
+    file_patterns:
+      - "\\.php$"
+    refs:
+      - "https://csrc.nist.gov/pubs/sp/800/38/a/final"
+
+  - id: php-keygen-dsa
+    title: "Keygen dsa (php)"
+    category: code_pattern
+    algorithm: "DSA"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: keygen
+    remediation_id: classical-signature-to-mldsa
+    languages: ["php"]
+    patterns:
+      - "OPENSSL_KEYTYPE_DSA\\b"
+    file_patterns:
+      - "\\.php$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: php-keygen-rsa
+    title: "Keygen rsa (php)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: pke
+    usage: keygen
+    remediation_id: classical-pke-to-mlkem
+    languages: ["php"]
+    patterns:
+      - "OPENSSL_KEYTYPE_RSA\\b"
+    file_patterns:
+      - "\\.php$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: php-mcrypt-usage
+    title: "Mcrypt usage (php)"
+    category: code_pattern
+    algorithm: "mcrypt"
+    severity: high
+    confidence: 0.85
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["php"]
+    patterns:
+      - "mcrypt_(?:encrypt|decrypt)\\("
+    file_patterns:
+      - "\\.php$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: php-pbkdf2-low-iterations
+    title: "Pbkdf2 low iterations (php)"
+    category: code_pattern
+    algorithm: "PBKDF2-low-iterations"
+    severity: medium
+    confidence: 0.65
+    posture: Investigate
+    source_status: review
+    primitive: kdf
+    usage: other
+    remediation_id: increase-kdf-work-factor
+    languages: ["php"]
+    patterns:
+      - "hash_pbkdf2\\([^,]{0,80},[^,]{0,80},[^,]{0,80},\\s*(?<alg>[1-9][0-9]{0,3})\\s*[,)]"
+    file_patterns:
+      - "\\.php$"
+    refs:
+      - "https://pages.nist.gov/800-63-3/sp800-63b.html"
+
+  - id: php-weak-hash
+    title: "Weak hash (php)"
+    category: code_pattern
+    algorithm: "MD5"
+    severity: medium
+    confidence: 0.85
+    posture: Investigate
+    source_status: weak
+    primitive: hash
+    usage: hashing
+    algorithm_group: alg
+    remediation_id: weak-hash-to-sha256
+    languages: ["php"]
+    patterns:
+      - "\\b(?<alg>md5|sha1)\\("
+    file_patterns:
+      - "\\.php$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: php-keygen-ec
+    title: "Keygen ec (php)"
+    category: code_pattern
+    algorithm: "ECDSA"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: keygen
+    remediation_id: classical-signature-to-mldsa
+    languages: ["php"]
+    patterns:
+      - "OPENSSL_KEYTYPE_EC\\b"
+      - "Crypt\\\\EC::(?:createKey|load|loadPrivateKey)\\("
+    file_patterns:
+      - "\\.php$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: php-openssl-sign
+    title: "OpenSSL signature (php)"
+    category: code_pattern
+    algorithm: "RSA/ECDSA"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: signing
+    remediation_id: classical-signature-to-mldsa
+    languages: ["php"]
+    patterns:
+      - "\\bopenssl_(?:sign|verify)\\("
+    file_patterns:
+      - "\\.php$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: php-openssl-rsa-encrypt
+    title: "OpenSSL RSA encryption (php)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.9
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: pke
+    usage: encryption
+    remediation_id: classical-pke-to-mlkem
+    languages: ["php"]
+    patterns:
+      - "\\bopenssl_(?:public_encrypt|private_decrypt|private_encrypt|public_decrypt|seal|open)\\("
+    file_patterns:
+      - "\\.php$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: php-phpseclib-rsa
+    title: "phpseclib RSA (php)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: pke
+    usage: keygen
+    remediation_id: classical-pke-to-mlkem
+    languages: ["php"]
+    patterns:
+      - "Crypt\\\\RSA::(?:createKey|load|loadPrivateKey|loadPublicKey)\\("
+      - "new\\s+(?:\\\\?phpseclib\\\\Crypt\\\\)?RSA\\s*\\("
+    file_patterns:
+      - "\\.php$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: php-jwt-rsa
+    title: "JWT RSA signature (php)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: signing
+    remediation_id: classical-signature-to-mldsa
+    languages: ["php"]
+    patterns:
+      - "(?:JWT::(?:encode|decode)|new\\s+Key)\\s*\\([^;]{0,160}['\"](?:RS|PS)(?:256|384|512)['\"]"
+      - "Signer\\\\Rsa\\\\Sha(?:256|384|512)"
+    file_patterns:
+      - "\\.php$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: php-jwt-ecdsa
+    title: "JWT ECDSA signature (php)"
+    category: code_pattern
+    algorithm: "ECDSA"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: signing
+    remediation_id: classical-signature-to-mldsa
+    languages: ["php"]
+    patterns:
+      - "(?:JWT::(?:encode|decode)|new\\s+Key)\\s*\\([^;]{0,160}['\"]ES(?:256|384|512)['\"]"
+      - "Signer\\\\Ecdsa\\\\Sha(?:256|384|512)"
+    file_patterns:
+      - "\\.php$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: php-hash-weak
+    title: "Weak hash via hash() (php)"
+    category: code_pattern
+    algorithm: "MD5"
+    severity: medium
+    confidence: 0.85
+    posture: Investigate
+    source_status: weak
+    primitive: hash
+    usage: hashing
+    algorithm_group: alg
+    remediation_id: weak-hash-to-sha256
+    languages: ["php"]
+    patterns:
+      - "\\bhash(?:_file|_init)?\\(\\s*['\"](?<alg>md5|sha1|md4)['\"]"
+    file_patterns:
+      - "\\.php$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: php-cipher-3des
+    title: "Cipher 3des (php)"
+    category: code_pattern
+    algorithm: "3DES"
+    severity: high
+    confidence: 0.85
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["php"]
+    patterns:
+      - "openssl_(?:en|de)crypt\\([^,]{0,80},\\s*['\"]des-ede3?(?:-cbc|-cfb|-ofb|-ecb)?['\"]"
+    file_patterns:
+      - "\\.php$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: php-sodium-sign
+    title: "libsodium Ed25519 signature (php)"
+    category: code_pattern
+    algorithm: "Ed25519"
+    severity: high
+    confidence: 0.9
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: signing
+    remediation_id: classical-signature-to-mldsa
+    languages: ["php"]
+    patterns:
+      - "\\bsodium_crypto_sign(?:_detached|_verify_detached|_keypair|_seed_keypair|_open)?\\s*\\("
+    file_patterns:
+      - "\\.php$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: php-sodium-kx
+    title: "libsodium X25519 key exchange (php)"
+    category: code_pattern
+    algorithm: "X25519"
+    severity: high
+    confidence: 0.9
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: kem
+    usage: key-exchange
+    remediation_id: classical-kex-to-mlkem
+    languages: ["php"]
+    patterns:
+      - "\\bsodium_crypto_(?:box(?:_seal|_keypair|_seed_keypair)?|kx_(?:keypair|client_session_keys|server_session_keys)|scalarmult)\\s*\\("
+    file_patterns:
+      - "\\.php$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: py-cbc-no-auth
+    title: "Cbc no auth (python)"
+    category: code_pattern
+    algorithm: "AES-CBC"
+    severity: low
+    confidence: 0.55
+    posture: Investigate
+    source_status: review
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: weak-cipher-mode-to-aead
+    languages: ["python"]
+    patterns:
+      - "modes\\.CBC\\("
+    file_patterns:
+      - "\\.py$"
+    refs:
+      - "https://csrc.nist.gov/pubs/sp/800/38/a/final"
+
+  - id: py-cipher-des
+    title: "Cipher des (python)"
+    category: code_pattern
+    algorithm: "DES"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["python"]
+    patterns:
+      - "\\bDES\\.new\\("
+    file_patterns:
+      - "\\.py$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: py-cipher-ecb
+    title: "Cipher ecb (python)"
+    category: code_pattern
+    algorithm: "Cipher-ECB"
+    severity: high
+    confidence: 0.85
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    algorithm_group: alg
+    algorithm_suffix: "-ECB"
+    remediation_id: weak-cipher-mode-to-aead
+    languages: ["python"]
+    patterns:
+      - "(?<alg>AES|TripleDES|Blowfish|CAST5|Camellia|IDEA|SEED|SM4|ARC4)\\([^()]*\\)\\s*,\\s*modes\\.ECB\\(\\)"
+      - "modes\\.ECB\\(\\)"
+    file_patterns:
+      - "\\.py$"
+    refs:
+      - "https://csrc.nist.gov/pubs/sp/800/38/a/final"
+
+  - id: py-cipher-rc4
+    title: "Cipher rc4 (python)"
+    category: code_pattern
+    algorithm: "RC4"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: stream-cipher
+    usage: encryption
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["python"]
+    patterns:
+      - "\\bARC4\\.new\\("
+    file_patterns:
+      - "\\.py$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: py-dsa-keygen
+    title: "Dsa keygen (python)"
+    category: code_pattern
+    algorithm: "DSA"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: other
+    remediation_id: classical-signature-to-mldsa
+    languages: ["python"]
+    patterns:
+      - "dsa\\.generate_private_key\\("
+    file_patterns:
+      - "\\.py$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: py-jwt-asymmetric
+    title: "Jwt asymmetric (python)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: signing
+    algorithm_group: alg
+    remediation_id: classical-signature-to-mldsa
+    languages: ["python"]
+    patterns:
+      - "algorithm=['\"](?<alg>RS256|RS384|RS512|PS256|PS384|PS512|ES256|ES384|ES512)['\"]"
+    file_patterns:
+      - "\\.py$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: py-jwt-es256k
+    title: "Jwt es256k (python)"
+    category: code_pattern
+    algorithm: "ECDSA-secp256k1"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: signing
+    algorithm_group: alg
+    remediation_id: classical-signature-to-mldsa
+    languages: ["python"]
+    patterns:
+      - "algorithm=['\"](?<alg>ES256K)['\"]"
+    file_patterns:
+      - "\\.py$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: py-jwt-hmac
+    title: "Jwt hmac (python)"
+    category: code_pattern
+    algorithm: "HMAC-SHA256"
+    severity: info
+    confidence: 0.70
+    posture: Safe
+    source_status: safe
+    primitive: mac
+    usage: signing
+    algorithm_group: alg
+    remediation_id: jwt-hmac-safe-info
+    languages: ["python"]
+    patterns:
+      - "algorithm=['\"](?<alg>HS256|HS384|HS512)['\"]"
+    file_patterns:
+      - "\\.py$"
+    refs:
+      - "https://datatracker.ietf.org/doc/html/rfc8725"
+
+  - id: py-jwt-none
+    title: "Jwt none (python)"
+    category: code_pattern
+    algorithm: "JWT-none"
+    severity: critical
+    confidence: 0.80
+    posture: Investigate
+    source_status: weak
+    primitive: signature
+    usage: signing
+    algorithm_group: alg
+    remediation_id: jwt-none-alg-forbidden
+    languages: ["python"]
+    patterns:
+      - "algorithm=['\"](?<alg>none)['\"]"
+    file_patterns:
+      - "\\.py$"
+    refs:
+      - "https://datatracker.ietf.org/doc/html/rfc8725#section-3.1"
+
+  - id: py-keygen-dh
+    title: "Keygen dh (python)"
+    category: code_pattern
+    algorithm: "DH"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: kex
+    usage: other
+    remediation_id: classical-kex-to-mlkem
+    languages: ["python"]
+    patterns:
+      - "dh\\.generate_parameters\\("
+    file_patterns:
+      - "\\.py$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: py-keygen-ec
+    title: "Keygen ec (python)"
+    category: code_pattern
+    algorithm: "ECDSA"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: other
+    remediation_id: classical-signature-to-mldsa
+    languages: ["python"]
+    patterns:
+      - "ec\\.generate_private_key\\("
+    file_patterns:
+      - "\\.py$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: py-eddsa-import
+    title: "EdDSA import from cryptography (python)"
+    category: code_pattern
+    algorithm: "Ed25519"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: signing
+    algorithm_group: alg
+    remediation_id: classical-signature-to-mldsa
+    languages: ["python"]
+    patterns:
+      - "from\\s+cryptography\\.hazmat\\.primitives\\.asymmetric\\.(?<alg>ed25519|ed448)\\s+import\\b"
+      - "from\\s+cryptography\\.hazmat\\.primitives\\.asymmetric\\s+import\\s+[\\w\\s,(]*\\b(?<alg>ed25519|ed448)\\b"
+      - "import\\s+cryptography\\.hazmat\\.primitives\\.asymmetric\\.(?<alg>ed25519|ed448)\\b"
+    file_patterns:
+      - "\\.py$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/186-5/final"
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: py-eddsa-key
+    title: "EdDSA key creation (python)"
+    category: code_pattern
+    algorithm: "Ed25519"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: signing
+    algorithm_group: alg
+    remediation_id: classical-signature-to-mldsa
+    languages: ["python"]
+    patterns:
+      - "\\b(?<alg>Ed25519|Ed448)(?:PrivateKey\\.(?:generate|from_private_bytes)|PublicKey\\.from_public_bytes)\\("
+    file_patterns:
+      - "\\.py$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/186-5/final"
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: py-keygen-rsa
+    title: "Keygen rsa (python)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: pke
+    usage: other
+    key_size_group: size
+    remediation_id: classical-pke-to-mlkem
+    languages: ["python"]
+    patterns:
+      - "rsa\\.generate_private_key\\((?:[^)]{0,80}?key_size=(?<size>\\d+))?"
+    file_patterns:
+      - "\\.py$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: py-oqs-pqc
+    title: "Oqs pqc (python)"
+    category: code_pattern
+    algorithm: "ML-KEM"
+    severity: info
+    confidence: 0.70
+    posture: PQC
+    source_status: pqc
+    primitive: other
+    usage: other
+    remediation_id: pqc-usage-informational
+    languages: ["python"]
+    patterns:
+      - "(?:import\\s+oqs\\b|from\\s+oqs\\s+import|liboqs)"
+    file_patterns:
+      - "\\.py$"
+    refs:
+      - "https://csrc.nist.gov/projects/post-quantum-cryptography"
+
+  - id: py-paramiko-dss
+    title: "Paramiko dss (python)"
+    category: code_pattern
+    algorithm: "DSA"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: other
+    remediation_id: classical-signature-to-mldsa
+    languages: ["python"]
+    patterns:
+      - "paramiko\\.DSSKey\\b"
+    file_patterns:
+      - "\\.py$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: py-pbkdf2-low-iterations
+    title: "Pbkdf2 low iterations (python)"
+    category: code_pattern
+    algorithm: "PBKDF2-low-iterations"
+    severity: medium
+    confidence: 0.65
+    posture: Investigate
+    source_status: review
+    primitive: kdf
+    usage: other
+    remediation_id: increase-kdf-work-factor
+    languages: ["python"]
+    patterns:
+      - "PBKDF2HMAC\\([^\\n]{0,120}?iterations=(?<alg>[1-9][0-9]{0,3})\\b"
+    file_patterns:
+      - "\\.py$"
+    refs:
+      - "https://pages.nist.gov/800-63-3/sp800-63b.html"
+
+  - id: py-pycrypto-rsa-generate
+    title: "Pycrypto rsa generate (python)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.80
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: pke
+    usage: other
+    remediation_id: classical-pke-to-mlkem
+    languages: ["python"]
+    patterns:
+      - "(?:Crypto\\.PublicKey\\.)?RSA\\.generate\\("
+    file_patterns:
+      - "\\.py$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: py-random-token
+    title: "Random token (python)"
+    category: code_pattern
+    algorithm: "Insecure-RNG"
+    severity: medium
+    confidence: 0.40
+    posture: Investigate
+    source_status: review
+    primitive: rng
+    usage: other
+    remediation_id: insecure-random-to-csprng
+    languages: ["python"]
+    patterns:
+      - "(?:key|token|secret|nonce|salt)[A-Za-z0-9_]{0,24}\\s{0,10}=\\s{0,10}random\\.(?:random|randint|choice|randrange)\\("
+    file_patterns:
+      - "\\.py$"
+    refs:
+      - "https://docs.python.org/3/library/secrets.html"
+
+  - id: py-ssl-old-protocol
+    title: "Ssl old protocol (python)"
+    category: code_pattern
+    algorithm: "TLS1.0"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: protocol
+    usage: tls
+    algorithm_group: alg
+    remediation_id: tls-min-version-1.2
+    languages: ["python"]
+    patterns:
+      - "ssl\\.PROTOCOL_(?<alg>SSLv2|SSLv3|TLSv1|TLSv1_1)\\b"
+    file_patterns:
+      - "\\.py$"
+    refs:
+      - "https://datatracker.ietf.org/doc/html/rfc8996"
+
+  - id: py-weak-hash
+    title: "Weak hash (python)"
+    category: code_pattern
+    algorithm: "MD5"
+    severity: medium
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: hash
+    usage: hashing
+    algorithm_group: alg
+    remediation_id: weak-hash-to-sha256
+    languages: ["python"]
+    patterns:
+      - "hashlib\\.(?<alg>md5|sha1)\\("
+    file_patterns:
+      - "\\.py$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: ruby-cbc-no-auth
+    title: "Cbc no auth (ruby)"
+    category: code_pattern
+    algorithm: "AES-CBC"
+    severity: low
+    confidence: 0.55
+    posture: Investigate
+    source_status: review
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: weak-cipher-mode-to-aead
+    languages: ["ruby"]
+    patterns:
+      - "OpenSSL::Cipher\\.new\\(['\"]aes-(?:128|192|256)-cbc"
+    file_patterns:
+      - "(\\.(rb|rake)|(^|/)Gemfile)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/sp/800/38/a/final"
+
+  - id: ruby-cipher-des
+    title: "Cipher des (ruby)"
+    category: code_pattern
+    algorithm: "DES"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["ruby"]
+    patterns:
+      - "OpenSSL::Cipher\\.new\\(['\"]des"
+    file_patterns:
+      - "(\\.(rb|rake)|(^|/)Gemfile)$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: ruby-cipher-rc4
+    title: "Cipher rc4 (ruby)"
+    category: code_pattern
+    algorithm: "RC4"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: stream-cipher
+    usage: encryption
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["ruby"]
+    patterns:
+      - "OpenSSL::Cipher\\.new\\(['\"]rc4"
+    file_patterns:
+      - "(\\.(rb|rake)|(^|/)Gemfile)$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: ruby-ecb-mode
+    title: "Ecb mode (ruby)"
+    category: code_pattern
+    algorithm: "AES-ECB"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: weak-cipher-mode-to-aead
+    languages: ["ruby"]
+    patterns:
+      - "OpenSSL::Cipher\\.new\\(['\"]aes-(?:128|192|256)-ecb"
+    file_patterns:
+      - "(\\.(rb|rake)|(^|/)Gemfile)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/sp/800/38/a/final"
+
+  - id: ruby-keygen-dsa
+    title: "Keygen dsa (ruby)"
+    category: code_pattern
+    algorithm: "DSA"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: other
+    remediation_id: classical-signature-to-mldsa
+    languages: ["ruby"]
+    patterns:
+      - "OpenSSL::PKey::DSA\\.(?:new|generate)\\("
+    file_patterns:
+      - "(\\.(rb|rake)|(^|/)Gemfile)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: ruby-keygen-ec
+    title: "Keygen ec (ruby)"
+    category: code_pattern
+    algorithm: "ECDSA"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: other
+    remediation_id: classical-signature-to-mldsa
+    languages: ["ruby"]
+    patterns:
+      - "OpenSSL::PKey::EC\\.generate\\("
+    file_patterns:
+      - "(\\.(rb|rake)|(^|/)Gemfile)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: ruby-keygen-rsa
+    title: "Keygen rsa (ruby)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: pke
+    usage: other
+    key_size_group: size
+    remediation_id: classical-pke-to-mlkem
+    languages: ["ruby"]
+    patterns:
+      - "OpenSSL::PKey::RSA\\.(?:new|generate)\\((?:\\s*(?<size>\\d+))?"
+    file_patterns:
+      - "(\\.(rb|rake)|(^|/)Gemfile)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: ruby-mac-hmac-md5
+    title: "Mac hmac md5 (ruby)"
+    category: code_pattern
+    algorithm: "HMAC-MD5"
+    severity: medium
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: mac
+    usage: other
+    remediation_id: weak-hash-to-sha256
+    languages: ["ruby"]
+    patterns:
+      - "OpenSSL::HMAC\\.(?:hexdigest|digest)\\(['\"]MD5['\"]"
+    file_patterns:
+      - "(\\.(rb|rake)|(^|/)Gemfile)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: ruby-pbkdf2-low-iterations
+    title: "Pbkdf2 low iterations (ruby)"
+    category: code_pattern
+    algorithm: "PBKDF2-low-iterations"
+    severity: medium
+    confidence: 0.65
+    posture: Investigate
+    source_status: review
+    primitive: kdf
+    usage: other
+    remediation_id: increase-kdf-work-factor
+    languages: ["ruby"]
+    patterns:
+      - "OpenSSL::PKCS5\\.pbkdf2_hmac\\([^,]{0,80},[^,]{0,80},\\s*(?<alg>[1-9][0-9]{0,3})\\s*,"
+    file_patterns:
+      - "(\\.(rb|rake)|(^|/)Gemfile)$"
+    refs:
+      - "https://pages.nist.gov/800-63-3/sp800-63b.html"
+
+  - id: ruby-weak-hash
+    title: "Weak hash (ruby)"
+    category: code_pattern
+    algorithm: "MD5"
+    severity: medium
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: hash
+    usage: hashing
+    algorithm_group: alg
+    remediation_id: weak-hash-to-sha256
+    languages: ["ruby"]
+    patterns:
+      - "Digest::(?<alg>MD5|SHA1)\\."
+    file_patterns:
+      - "(\\.(rb|rake)|(^|/)Gemfile)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: rust-cbc-no-auth
+    title: "Cbc no auth (rust)"
+    category: code_pattern
+    algorithm: "AES-CBC"
+    severity: low
+    confidence: 0.55
+    posture: Investigate
+    source_status: review
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: weak-cipher-mode-to-aead
+    languages: ["rust"]
+    patterns:
+      - "cbc::(?:Encryptor|Decryptor)"
+    file_patterns:
+      - "\\.rs$"
+    refs:
+      - "https://csrc.nist.gov/pubs/sp/800/38/a/final"
+
+  - id: rust-cipher-des
+    title: "Cipher des (rust)"
+    category: code_pattern
+    algorithm: "DES"
+    severity: high
+    confidence: 0.85
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["rust"]
+    patterns:
+      - "\\bDes::new\\("
+    file_patterns:
+      - "\\.rs$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: rust-cipher-rc4
+    title: "Cipher rc4 (rust)"
+    category: code_pattern
+    algorithm: "RC4"
+    severity: high
+    confidence: 0.85
+    posture: Investigate
+    source_status: weak
+    primitive: stream-cipher
+    usage: encryption
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["rust"]
+    patterns:
+      - "Rc4::new\\("
+    file_patterns:
+      - "\\.rs$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: rust-ecdh-keyagreement
+    title: "Ecdh keyagreement (rust)"
+    category: code_pattern
+    algorithm: "ECDH"
+    severity: high
+    confidence: 0.80
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: kex
+    usage: key-exchange
+    remediation_id: classical-kex-to-mlkem
+    languages: ["rust"]
+    patterns:
+      - "EphemeralSecret::(?:new|random)\\("
+    file_patterns:
+      - "\\.rs$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: rust-keygen-ecdsa
+    title: "Keygen ecdsa (rust)"
+    category: code_pattern
+    algorithm: "DSA"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: other
+    remediation_id: classical-signature-to-mldsa
+    languages: ["rust"]
+    patterns:
+      - "signature::EcdsaKeyPair"
+    file_patterns:
+      - "\\.rs$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: rust-keygen-rsa
+    title: "Keygen rsa (rust)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: pke
+    usage: other
+    key_size_group: size
+    remediation_id: classical-pke-to-mlkem
+    languages: ["rust"]
+    patterns:
+      - "RsaPrivateKey::new\\((?:\\s*[^,]{0,40},\\s*(?<size>\\d+))?"
+    file_patterns:
+      - "\\.rs$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: rust-mac-hmac-md5
+    title: "Mac hmac md5 (rust)"
+    category: code_pattern
+    algorithm: "HMAC-MD5"
+    severity: medium
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: mac
+    usage: other
+    remediation_id: weak-hash-to-sha256
+    languages: ["rust"]
+    patterns:
+      - "Hmac(?:::)?<Md5>"
+    file_patterns:
+      - "\\.rs$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: rust-pbkdf2-low-iterations
+    title: "Pbkdf2 low iterations (rust)"
+    category: code_pattern
+    algorithm: "PBKDF2-low-iterations"
+    severity: medium
+    confidence: 0.65
+    posture: Investigate
+    source_status: review
+    primitive: kdf
+    usage: other
+    remediation_id: increase-kdf-work-factor
+    languages: ["rust"]
+    patterns:
+      - "pbkdf2::<[^(]{0,40}\\([^,]{0,80},[^,]{0,80},\\s*(?<alg>[1-9][0-9]{0,3})\\s*,"
+    file_patterns:
+      - "\\.rs$"
+    refs:
+      - "https://pages.nist.gov/800-63-3/sp800-63b.html"
+
+  - id: rust-pqc-usage
+    title: "Pqc usage (rust)"
+    category: code_pattern
+    algorithm: "ML-KEM"
+    severity: info
+    confidence: 0.70
+    posture: PQC
+    source_status: pqc
+    primitive: other
+    usage: other
+    remediation_id: pqc-usage-informational
+    languages: ["rust"]
+    patterns:
+      - "(?:pqcrypto_kyber|pqcrypto_dilithium|ml_kem|ml_dsa)"
+    file_patterns:
+      - "\\.rs$"
+    refs:
+      - "https://csrc.nist.gov/projects/post-quantum-cryptography"
+
+  - id: rust-weak-hash
+    title: "Weak hash (rust)"
+    category: code_pattern
+    algorithm: "MD5"
+    severity: medium
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: hash
+    usage: hashing
+    algorithm_group: alg
+    remediation_id: weak-hash-to-sha256
+    languages: ["rust"]
+    patterns:
+      - "(?<alg>Md5|Sha1)::new\\(\\)"
+    file_patterns:
+      - "\\.rs$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: shell-openssl-des-cipher
+    title: "Openssl des cipher (shell)"
+    category: code_pattern
+    algorithm: "DES"
+    severity: high
+    confidence: 0.80
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["shell"]
+    patterns:
+      - "openssl\\s+enc\\b.{0,40}-des(?:3|-ede3)?\\b"
+    file_patterns:
+      - "(\\.(sh|bash|zsh|ksh)|(^|/)(Dockerfile|Makefile))$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: shell-openssl-ecparam
+    title: "Openssl ecparam (shell)"
+    category: code_pattern
+    algorithm: "ECDSA"
+    severity: high
+    confidence: 0.80
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: other
+    remediation_id: classical-signature-to-mldsa
+    languages: ["shell"]
+    patterns:
+      - "openssl\\s+ecparam\\b.{0,80}-genkey"
+    file_patterns:
+      - "(\\.(sh|bash|zsh|ksh)|(^|/)(Dockerfile|Makefile))$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: shell-openssl-genrsa
+    title: "Openssl genrsa (shell)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: pke
+    usage: other
+    key_size_group: size
+    remediation_id: classical-pke-to-mlkem
+    languages: ["shell"]
+    patterns:
+      - "openssl\\s+genrsa\\b(?:.{0,40}?(?<size>\\b\\d{3,5}\\b))?"
+    file_patterns:
+      - "(\\.(sh|bash|zsh|ksh)|(^|/)(Dockerfile|Makefile))$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: shell-openssl-newkey-rsa
+    title: "Openssl newkey rsa (shell)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: pke
+    usage: certificate
+    key_size_group: size
+    remediation_id: classical-pke-to-mlkem
+    languages: ["shell"]
+    patterns:
+      - "openssl\\s+req\\b.{0,80}-newkey\\s+rsa:(?<size>\\d+)?"
+    file_patterns:
+      - "(\\.(sh|bash|zsh|ksh)|(^|/)(Dockerfile|Makefile))$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: shell-openssl-rc4-cipher
+    title: "Openssl rc4 cipher (shell)"
+    category: code_pattern
+    algorithm: "RC4"
+    severity: high
+    confidence: 0.80
+    posture: Investigate
+    source_status: weak
+    primitive: stream-cipher
+    usage: encryption
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["shell"]
+    patterns:
+      - "openssl\\s+enc\\b.{0,40}-rc4\\b"
+    file_patterns:
+      - "(\\.(sh|bash|zsh|ksh)|(^|/)(Dockerfile|Makefile))$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: shell-ssh-keygen-dsa
+    title: "Ssh keygen dsa (shell)"
+    category: code_pattern
+    algorithm: "DSA"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: ssh
+    remediation_id: classical-signature-to-mldsa
+    languages: ["shell"]
+    patterns:
+      - "ssh-keygen\\b.{0,40}-t\\s+dsa\\b"
+    file_patterns:
+      - "(\\.(sh|bash|zsh|ksh)|(^|/)(Dockerfile|Makefile))$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: shell-ssh-keygen-rsa
+    title: "Ssh keygen rsa (shell)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: ssh
+    remediation_id: classical-signature-to-mldsa
+    languages: ["shell"]
+    patterns:
+      - "ssh-keygen\\b.{0,40}-t\\s+rsa\\b"
+    file_patterns:
+      - "(\\.(sh|bash|zsh|ksh)|(^|/)(Dockerfile|Makefile))$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: swift-cc-cipher-des
+    title: "Cc cipher des (swift)"
+    category: code_pattern
+    algorithm: "DES"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["swift"]
+    patterns:
+      - "kCCAlgorithmDES\\b"
+    file_patterns:
+      - "\\.swift$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: swift-cc-cipher-rc4
+    title: "Cc cipher rc4 (swift)"
+    category: code_pattern
+    algorithm: "RC4"
+    severity: high
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: stream-cipher
+    usage: encryption
+    remediation_id: broken-cipher-to-aes256gcm
+    languages: ["swift"]
+    patterns:
+      - "kCCAlgorithmRC4\\b"
+    file_patterns:
+      - "\\.swift$"
+    refs:
+      - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
+
+  - id: swift-cc-ecb-mode
+    title: "Cc ecb mode (swift)"
+    category: code_pattern
+    algorithm: "AES-ECB"
+    severity: high
+    confidence: 0.85
+    posture: Investigate
+    source_status: weak
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: weak-cipher-mode-to-aead
+    languages: ["swift"]
+    patterns:
+      - "kCCOptionECBMode\\b"
+    file_patterns:
+      - "\\.swift$"
+    refs:
+      - "https://csrc.nist.gov/pubs/sp/800/38/a/final"
+
+  - id: swift-cc-pbkdf2-low-rounds
+    title: "Cc pbkdf2 low rounds (swift)"
+    category: code_pattern
+    algorithm: "PBKDF2-low-iterations"
+    severity: medium
+    confidence: 0.55
+    posture: Investigate
+    source_status: review
+    primitive: kdf
+    usage: other
+    remediation_id: increase-kdf-work-factor
+    languages: ["swift"]
+    patterns:
+      - "CCKeyDerivationPBKDF\\((?:[^,]{0,60},){6}\\s*(?<alg>[1-9][0-9]{0,3})\\s*,"
+    file_patterns:
+      - "\\.swift$"
+    refs:
+      - "https://pages.nist.gov/800-63-3/sp800-63b.html"
+
+  - id: swift-keygen-keyagreement
+    title: "Keygen keyagreement (swift)"
+    category: code_pattern
+    algorithm: "ECDH"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: kex
+    usage: key-exchange
+    remediation_id: classical-kex-to-mlkem
+    languages: ["swift"]
+    patterns:
+      - "(?:P256|P384|P521|Curve25519)\\.KeyAgreement\\.PrivateKey\\(\\)"
+    file_patterns:
+      - "\\.swift$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: swift-keygen-signing
+    title: "Keygen signing (swift)"
+    category: code_pattern
+    algorithm: "ECDSA"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: signing
+    remediation_id: classical-signature-to-mldsa
+    languages: ["swift"]
+    patterns:
+      - "(?:P256|P384|P521|Curve25519)\\.Signing\\.PrivateKey\\(\\)"
+    file_patterns:
+      - "\\.swift$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: swift-rand-near-secret
+    title: "Rand near secret (swift)"
+    category: code_pattern
+    algorithm: "Insecure-RNG"
+    severity: medium
+    confidence: 0.40
+    posture: Investigate
+    source_status: review
+    primitive: rng
+    usage: other
+    remediation_id: insecure-random-to-csprng
+    languages: ["swift"]
+    patterns:
+      - "(?:key|token|secret|nonce|salt)[A-Za-z0-9_]{0,24}\\s{0,10}=\\s{0,10}drand48\\(\\)"
+    file_patterns:
+      - "\\.swift$"
+    refs:
+      - "https://developer.apple.com/documentation/security/randomization_services"
+
+  - id: swift-rsa-sign-pkcs1
+    title: "Rsa sign pkcs1 (swift)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: signing
+    remediation_id: classical-signature-to-mldsa
+    languages: ["swift"]
+    patterns:
+      - "\\.rsaSignatureMessagePKCS1v15SHA(?:256|384|512)\\b"
+    file_patterns:
+      - "\\.swift$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: swift-seckey-rsa
+    title: "Seckey rsa (swift)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: pke
+    usage: other
+    remediation_id: classical-pke-to-mlkem
+    languages: ["swift"]
+    patterns:
+      - "kSecAttrKeyTypeRSA\\b"
+    file_patterns:
+      - "\\.swift$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: swift-weak-hash
+    title: "Weak hash (swift)"
+    category: code_pattern
+    algorithm: "MD5"
+    severity: medium
+    confidence: 0.90
+    posture: Investigate
+    source_status: weak
+    primitive: hash
+    usage: hashing
+    algorithm_group: alg
+    remediation_id: weak-hash-to-sha256
+    languages: ["swift"]
+    patterns:
+      - "Insecure\\.(?<alg>MD5|SHA1)\\b"
+    file_patterns:
+      - "\\.swift$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: ssh-key-classical
+    title: "Key classical (ssh)"
+    category: key_file
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: ssh
+    algorithm_group: alg
+    remediation_id: classical-signature-to-mldsa
+    languages: ["ssh"]
+    patterns:
+      - "(?:^|\\s)(?<alg>ssh-rsa|ssh-ed25519|ecdsa-sha2-nistp(?:256|384|521))\\s"
+    file_patterns:
+      - "(^|/)(authorized_keys2?|known_hosts)$|\\.pub$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+

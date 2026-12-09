@@ -1,0 +1,815 @@
+# Library catalog: crypto libraries per package ecosystem, matched against
+# dependency manifests and against crates compiled into Rust binaries.
+#
+# Every entry needs: name (exactly as it appears in that ecosystem's
+# manifest — matched case-insensitively), ecosystem, algorithms (what the
+# library implements/exposes — informational, for the `library`
+# CryptoAsset), pqcSupport, status.
+#
+# status: "ok" needs nothing else. "vulnerable-primitive-only" or
+# "deprecated" additionally need flaggedAlgorithm, primitive, usage,
+# quantumStatus, severity, remediationId — everything a Finding carries,
+# since the dependency's mere presence IS the signal (there's no source
+# line to analyze the way a regex rule has).
+#
+# "vulnerable-primitive-only" is reserved for a library whose entire
+# offering is a single primitive that's broken (or near-broken) by
+# classical cryptanalysis today (MD5-only, SHA-1-only, DES-only, ...) — not
+# merely "this library only does RSA/ECDSA", which describes most
+# general-purpose PKI tooling built before PQC existed and would make this
+# status meaningless if applied that broadly (that concern is a per-usage
+# finding for the "Source rules" task, not a library-level one).
+# "deprecated" is for a library that's unmaintained/archived and/or carries
+# known implementation defects, regardless of which primitive it wraps.
+#
+# These entries reflect public documentation as this catalog was written
+# (2026-11) — a library's maintenance status, advisories, and PQC support
+# all change over time. Re-validate against the library's own docs/
+# changelog/security advisories before relying on an entry for real
+# triage, especially a "deprecated" one (a successor project can itself
+# go unmaintained) or a "pqcSupport: true" one (draft-named algorithms
+# like "Kyber"/"Dilithium" get renamed to their finalized ML-KEM/ML-DSA
+# identifiers as libraries update).
+
+# ---------------------------------------------------------------- npm -----
+- name: node-forge
+  ecosystem: npm
+  algorithms: [RSA, AES, DES, Triple DES, SHA-1, SHA-256, PKCS7, PKCS12, X.509]
+  pqcSupport: false
+  status: ok
+
+- name: jsonwebtoken
+  ecosystem: npm
+  algorithms: [HS256, HS384, HS512, RS256, RS384, RS512, ES256, ES384, ES512, PS256]
+  pqcSupport: false
+  status: ok
+
+- name: jose
+  ecosystem: npm
+  algorithms: [RS256, ES256, EdDSA, A256GCM, PBES2, ECDH-ES]
+  pqcSupport: false
+  status: ok
+
+- name: jsrsasign
+  ecosystem: npm
+  algorithms: [RSA, ECDSA, DSA, X.509, PKCS1, PKCS8]
+  pqcSupport: false
+  status: ok
+
+- name: jsencrypt
+  ecosystem: npm
+  algorithms: [RSA]
+  pqcSupport: false
+  status: ok
+
+- name: elliptic
+  ecosystem: npm
+  algorithms: [ECDSA, EdDSA, secp256k1, Ed25519]
+  pqcSupport: false
+  status: ok
+
+- name: tweetnacl
+  ecosystem: npm
+  algorithms: [X25519, XSalsa20-Poly1305, Ed25519, SHA-512]
+  pqcSupport: false
+  status: ok
+
+- name: "@noble/hashes"
+  ecosystem: npm
+  algorithms: [SHA-256, SHA-512, SHA3, BLAKE2b, BLAKE3, RIPEMD160]
+  pqcSupport: false
+  status: ok
+
+- name: "@noble/curves"
+  ecosystem: npm
+  algorithms: [secp256k1, P-256, P-384, Ed25519, X25519, BLS12-381]
+  pqcSupport: false
+  status: ok
+
+- name: "@noble/ciphers"
+  ecosystem: npm
+  algorithms: [AES, ChaCha20, Salsa20]
+  pqcSupport: false
+  status: ok
+
+- name: "@noble/post-quantum"
+  ecosystem: npm
+  algorithms: [ML-KEM, ML-DSA]
+  pqcSupport: true
+  status: ok
+
+- name: libsodium-wrappers
+  ecosystem: npm
+  algorithms: [XSalsa20-Poly1305, Ed25519, X25519, Argon2, BLAKE2b]
+  pqcSupport: false
+  status: ok
+
+- name: bcryptjs
+  ecosystem: npm
+  algorithms: [bcrypt]
+  pqcSupport: false
+  status: ok
+
+- name: bcrypt
+  ecosystem: npm
+  algorithms: [bcrypt]
+  pqcSupport: false
+  status: ok
+
+- name: argon2
+  ecosystem: npm
+  algorithms: [Argon2id, Argon2i, Argon2d]
+  pqcSupport: false
+  status: ok
+
+- name: crypto-js
+  ecosystem: npm
+  algorithms: [MD5, SHA-1, SHA-256, AES, DES, RC4, HMAC]
+  pqcSupport: false
+  status: vulnerable-primitive-only
+  flaggedAlgorithm: MD5
+  primitive: hash
+  usage: hashing
+  quantumStatus: weak
+  severity: medium
+  remediationId: migrate-off-md5
+  refs:
+    - "https://github.com/brix/crypto-js#readme"
+
+- name: md5
+  ecosystem: npm
+  algorithms: [MD5]
+  pqcSupport: false
+  status: vulnerable-primitive-only
+  flaggedAlgorithm: MD5
+  primitive: hash
+  usage: hashing
+  quantumStatus: weak
+  severity: medium
+  remediationId: migrate-off-md5
+
+- name: sha1
+  ecosystem: npm
+  algorithms: [SHA-1]
+  pqcSupport: false
+  status: vulnerable-primitive-only
+  flaggedAlgorithm: SHA-1
+  primitive: hash
+  usage: hashing
+  quantumStatus: weak
+  severity: medium
+  remediationId: migrate-off-sha1
+
+- name: node-rsa
+  ecosystem: npm
+  algorithms: [RSA]
+  pqcSupport: false
+  status: deprecated
+  flaggedAlgorithm: RSA
+  primitive: pke
+  usage: encryption
+  quantumStatus: vulnerable
+  severity: high
+  remediationId: migrate-off-node-rsa
+  refs:
+    - "https://github.com/rzcoder/node-rsa"
+
+- name: jwt-simple
+  ecosystem: npm
+  algorithms: [HS256, RS256]
+  pqcSupport: false
+  status: deprecated
+  flaggedAlgorithm: none
+  primitive: signature
+  usage: signing
+  quantumStatus: review
+  severity: high
+  remediationId: migrate-off-jwt-simple
+  refs:
+    - "https://www.npmjs.com/package/jwt-simple"
+
+- name: jws
+  ecosystem: npm
+  algorithms: [HS256, RS256, ES256]
+  pqcSupport: false
+  status: ok
+
+- name: node-jose
+  ecosystem: npm
+  algorithms: [RSA-OAEP, A256GCM, ES256, dir]
+  pqcSupport: false
+  status: ok
+
+- name: "@peculiar/webcrypto"
+  ecosystem: npm
+  algorithms: [RSA, AES, ECDSA, ECDH, SHA-256]
+  pqcSupport: false
+  status: ok
+
+# --------------------------------------------------------------- pypi -----
+- name: cryptography
+  ecosystem: pypi
+  algorithms: [RSA, AES, SHA-256, Ed25519, X25519, ECDSA, ChaCha20Poly1305]
+  pqcSupport: false
+  status: ok
+
+- name: pyjwt
+  ecosystem: pypi
+  algorithms: [HS256, RS256, ES256, PS256]
+  pqcSupport: false
+  status: ok
+
+- name: pycryptodome
+  ecosystem: pypi
+  algorithms: [RSA, AES, Triple DES, SHA-256, ChaCha20, Salsa20]
+  pqcSupport: false
+  status: ok
+
+- name: pycrypto
+  ecosystem: pypi
+  algorithms: [RSA, AES, DES, SHA-256]
+  pqcSupport: false
+  status: deprecated
+  flaggedAlgorithm: RSA
+  primitive: pke
+  usage: encryption
+  quantumStatus: vulnerable
+  severity: high
+  remediationId: migrate-pycrypto-to-pycryptodome
+  refs:
+    - "https://github.com/dlitz/pycrypto"
+
+- name: passlib
+  ecosystem: pypi
+  algorithms: [bcrypt, Argon2, PBKDF2, SHA-512]
+  pqcSupport: false
+  status: ok
+
+- name: bcrypt
+  ecosystem: pypi
+  algorithms: [bcrypt]
+  pqcSupport: false
+  status: ok
+
+- name: argon2-cffi
+  ecosystem: pypi
+  algorithms: [Argon2]
+  pqcSupport: false
+  status: ok
+
+- name: pynacl
+  ecosystem: pypi
+  algorithms: [X25519, XSalsa20-Poly1305, Ed25519, BLAKE2b]
+  pqcSupport: false
+  status: ok
+
+- name: rsa
+  ecosystem: pypi
+  algorithms: [RSA]
+  pqcSupport: false
+  status: vulnerable-primitive-only
+  flaggedAlgorithm: RSA
+  primitive: pke
+  usage: encryption
+  quantumStatus: vulnerable
+  severity: medium
+  remediationId: migrate-python-rsa-to-cryptography
+  refs:
+    - "https://stuvel.eu/python-rsa-doc/"
+
+- name: pyOpenSSL
+  ecosystem: pypi
+  algorithms: [X.509, TLS, RSA, EC]
+  pqcSupport: false
+  status: ok
+
+- name: ecdsa
+  ecosystem: pypi
+  algorithms: [ECDSA, Ed25519]
+  pqcSupport: false
+  status: ok
+
+- name: jwcrypto
+  ecosystem: pypi
+  algorithms: [RS256, ES256, A256GCM]
+  pqcSupport: false
+  status: ok
+
+- name: itsdangerous
+  ecosystem: pypi
+  algorithms: [HMAC-SHA1, HMAC-SHA256]
+  pqcSupport: false
+  status: ok
+
+- name: liboqs-python
+  ecosystem: pypi
+  algorithms: [ML-KEM, ML-DSA, SLH-DSA, FrodoKEM]
+  pqcSupport: true
+  status: ok
+
+- name: M2Crypto
+  ecosystem: pypi
+  algorithms: [RSA, AES, X.509, TLS]
+  pqcSupport: false
+  status: ok
+
+- name: pyDes
+  ecosystem: pypi
+  algorithms: [DES, Triple DES]
+  pqcSupport: false
+  status: vulnerable-primitive-only
+  flaggedAlgorithm: DES
+  primitive: block-cipher
+  usage: encryption
+  quantumStatus: weak
+  severity: medium
+  remediationId: migrate-off-des
+
+- name: python-jose
+  ecosystem: pypi
+  algorithms: [RS256, ES256, A256GCM]
+  pqcSupport: false
+  status: ok
+
+# -------------------------------------------------------------- maven -----
+- name: "org.bouncycastle:bcprov-jdk18on"
+  ecosystem: maven
+  algorithms: [RSA, AES, ECDSA, SHA-256, ChaCha20, Kyber, Dilithium, ML-KEM, ML-DSA]
+  pqcSupport: true
+  status: ok
+
+- name: "org.bouncycastle:bcpkix-jdk18on"
+  ecosystem: maven
+  algorithms: [X.509, PKCS7, CMS, TSP]
+  pqcSupport: false
+  status: ok
+
+- name: "com.auth0:java-jwt"
+  ecosystem: maven
+  algorithms: [HS256, RS256, ES256]
+  pqcSupport: false
+  status: ok
+
+- name: "io.jsonwebtoken:jjwt-api"
+  ecosystem: maven
+  algorithms: [HS256, RS256, ES256]
+  pqcSupport: false
+  status: ok
+
+- name: "com.google.crypto.tink:tink"
+  ecosystem: maven
+  algorithms: [AES-GCM, ChaCha20Poly1305, Ed25519, ECDSA, HKDF]
+  pqcSupport: false
+  status: ok
+
+- name: "org.cryptacular:cryptacular"
+  ecosystem: maven
+  algorithms: [AES, RSA, SHA-256]
+  pqcSupport: false
+  status: ok
+
+- name: "net.i2p.crypto:eddsa"
+  ecosystem: maven
+  algorithms: [Ed25519]
+  pqcSupport: false
+  status: deprecated
+  flaggedAlgorithm: Ed25519
+  primitive: signature
+  usage: signing
+  quantumStatus: review
+  severity: medium
+  remediationId: migrate-off-net-i2p-eddsa
+  refs:
+    - "https://github.com/str4d/ed25519-java"
+
+- name: "org.apache.commons:commons-crypto"
+  ecosystem: maven
+  algorithms: [AES]
+  pqcSupport: false
+  status: ok
+
+- name: "org.jasypt:jasypt"
+  ecosystem: maven
+  algorithms: [AES, PBEWithHMACSHA512AndAES_256]
+  pqcSupport: false
+  status: ok
+
+- name: "org.cryptomator:cryptolib"
+  ecosystem: maven
+  algorithms: [AES-GCM, Ed25519]
+  pqcSupport: false
+  status: ok
+
+- name: "com.nimbusds:nimbus-jose-jwt"
+  ecosystem: maven
+  algorithms: [RS256, ES256, A256GCM, ECDH-ES]
+  pqcSupport: false
+  status: ok
+
+- name: "org.apache.santuario:xmlsec"
+  ecosystem: maven
+  algorithms: [RSA, ECDSA, SHA-256]
+  pqcSupport: false
+  status: ok
+
+# ----------------------------------------------------------------- go -----
+- name: golang.org/x/crypto
+  ecosystem: go
+  algorithms: [bcrypt, Argon2, ChaCha20Poly1305, Ed25519, scrypt]
+  pqcSupport: false
+  status: ok
+
+- name: github.com/golang-jwt/jwt
+  ecosystem: go
+  algorithms: [HS256, RS256, ES256]
+  pqcSupport: false
+  status: ok
+
+- name: github.com/dgrijalva/jwt-go
+  ecosystem: go
+  algorithms: [HS256, RS256]
+  pqcSupport: false
+  status: deprecated
+  flaggedAlgorithm: none
+  primitive: signature
+  usage: signing
+  quantumStatus: review
+  severity: high
+  remediationId: migrate-to-golang-jwt
+  refs:
+    - "https://github.com/dgrijalva/jwt-go/issues/462"
+
+- name: github.com/cloudflare/circl
+  ecosystem: go
+  algorithms: [Kyber, Dilithium, ML-KEM, ML-DSA, X25519, Ed25519]
+  pqcSupport: true
+  status: ok
+
+- name: github.com/open-quantum-safe/liboqs-go
+  ecosystem: go
+  algorithms: [ML-KEM, ML-DSA, SLH-DSA, FrodoKEM]
+  pqcSupport: true
+  status: ok
+
+- name: github.com/btcsuite/btcd/btcec
+  ecosystem: go
+  algorithms: [secp256k1, ECDSA]
+  pqcSupport: false
+  status: ok
+
+- name: github.com/square/go-jose
+  ecosystem: go
+  algorithms: [RS256, ES256, A256GCM]
+  pqcSupport: false
+  status: ok
+
+- name: github.com/minio/sio
+  ecosystem: go
+  algorithms: [AES-GCM, ChaCha20Poly1305]
+  pqcSupport: false
+  status: ok
+
+- name: github.com/youmark/pkcs8
+  ecosystem: go
+  algorithms: [PKCS8, RSA, EC]
+  pqcSupport: false
+  status: ok
+
+- name: github.com/dvsekhvalnov/jose2go
+  ecosystem: go
+  algorithms: [RS256, A256GCM]
+  pqcSupport: false
+  status: ok
+
+- name: github.com/aead/chacha20poly1305
+  ecosystem: go
+  algorithms: [ChaCha20Poly1305]
+  pqcSupport: false
+  status: ok
+
+# --------------------------------------------------------------- cargo ---
+- name: ring
+  ecosystem: cargo
+  algorithms: [AES-GCM, ChaCha20Poly1305, Ed25519, ECDSA, SHA-256, HKDF]
+  pqcSupport: false
+  status: ok
+
+- name: rustls
+  ecosystem: cargo
+  algorithms: [TLS1.3, X25519, AES-GCM, ML-KEM]
+  pqcSupport: true
+  status: ok
+
+- name: aws-lc-rs
+  ecosystem: cargo
+  algorithms: [AES-GCM, ChaCha20Poly1305, ECDSA, ML-KEM]
+  pqcSupport: true
+  status: ok
+
+- name: rsa
+  ecosystem: cargo
+  algorithms: [RSA]
+  pqcSupport: false
+  status: ok
+
+- name: ed25519-dalek
+  ecosystem: cargo
+  algorithms: [Ed25519]
+  pqcSupport: false
+  status: ok
+
+- name: x25519-dalek
+  ecosystem: cargo
+  algorithms: [X25519]
+  pqcSupport: false
+  status: ok
+
+- name: sha2
+  ecosystem: cargo
+  algorithms: [SHA-256, SHA-512]
+  pqcSupport: false
+  status: ok
+
+- name: md-5
+  ecosystem: cargo
+  algorithms: [MD5]
+  pqcSupport: false
+  status: vulnerable-primitive-only
+  flaggedAlgorithm: MD5
+  primitive: hash
+  usage: hashing
+  quantumStatus: weak
+  severity: medium
+  remediationId: migrate-off-md5
+
+- name: sha1
+  ecosystem: cargo
+  algorithms: [SHA-1]
+  pqcSupport: false
+  status: vulnerable-primitive-only
+  flaggedAlgorithm: SHA-1
+  primitive: hash
+  usage: hashing
+  quantumStatus: weak
+  severity: medium
+  remediationId: migrate-off-sha1
+
+- name: pqcrypto
+  ecosystem: cargo
+  algorithms: [ML-KEM, ML-DSA, Kyber, Dilithium, SPHINCS+]
+  pqcSupport: true
+  status: ok
+
+- name: oqs
+  ecosystem: cargo
+  algorithms: [ML-KEM, ML-DSA, SLH-DSA]
+  pqcSupport: true
+  status: ok
+
+- name: openssl
+  ecosystem: cargo
+  algorithms: [RSA, AES, ECDSA, SHA-256]
+  pqcSupport: false
+  status: ok
+
+- name: des
+  ecosystem: cargo
+  algorithms: [DES, Triple DES]
+  pqcSupport: false
+  status: vulnerable-primitive-only
+  flaggedAlgorithm: DES
+  primitive: block-cipher
+  usage: encryption
+  quantumStatus: weak
+  severity: medium
+  remediationId: migrate-off-des
+
+# ------------------------------------------------------------ rubygems ---
+- name: openssl
+  ecosystem: rubygems
+  algorithms: [RSA, AES, ECDSA, SHA-256]
+  pqcSupport: false
+  status: ok
+
+- name: bcrypt
+  ecosystem: rubygems
+  algorithms: [bcrypt]
+  pqcSupport: false
+  status: ok
+
+- name: jwt
+  ecosystem: rubygems
+  algorithms: [HS256, RS256, ES256]
+  pqcSupport: false
+  status: ok
+
+- name: rbnacl
+  ecosystem: rubygems
+  algorithms: [X25519, XSalsa20-Poly1305, Ed25519]
+  pqcSupport: false
+  status: ok
+
+- name: attr_encrypted
+  ecosystem: rubygems
+  algorithms: [AES-GCM, AES-CBC]
+  pqcSupport: false
+  status: ok
+
+- name: ruby-hmac
+  ecosystem: rubygems
+  algorithms: [HMAC-SHA1, HMAC-MD5]
+  pqcSupport: false
+  status: deprecated
+  flaggedAlgorithm: HMAC-SHA1
+  primitive: mac
+  usage: authentication
+  quantumStatus: review
+  severity: low
+  remediationId: migrate-to-stdlib-hmac
+  refs:
+    - "https://rubygems.org/gems/ruby-hmac"
+
+- name: gibberish
+  ecosystem: rubygems
+  algorithms: [AES]
+  pqcSupport: false
+  status: deprecated
+  flaggedAlgorithm: AES
+  primitive: block-cipher
+  usage: encryption
+  quantumStatus: review
+  severity: medium
+  remediationId: migrate-off-gibberish
+  refs:
+    - "https://rubygems.org/gems/gibberish"
+
+- name: sshkey
+  ecosystem: rubygems
+  algorithms: [RSA, DSA, ECDSA]
+  pqcSupport: false
+  status: ok
+
+- name: net-ssh
+  ecosystem: rubygems
+  algorithms: [RSA, ECDSA, Ed25519, AES]
+  pqcSupport: false
+  status: ok
+
+- name: jwe
+  ecosystem: rubygems
+  algorithms: [A256GCM, RSA-OAEP]
+  pqcSupport: false
+  status: ok
+
+# ------------------------------------------------------------ composer ---
+- name: firebase/php-jwt
+  ecosystem: composer
+  algorithms: [HS256, RS256, ES256]
+  pqcSupport: false
+  status: ok
+
+- name: phpseclib/phpseclib
+  ecosystem: composer
+  algorithms: [RSA, AES, ECDSA, SHA-256]
+  pqcSupport: false
+  status: ok
+
+- name: paragonie/halite
+  ecosystem: composer
+  algorithms: [XSalsa20-Poly1305, Ed25519, X25519, Argon2]
+  pqcSupport: false
+  status: ok
+
+- name: defuse/php-encryption
+  ecosystem: composer
+  algorithms: [AES-256-CTR, HMAC-SHA256]
+  pqcSupport: false
+  status: ok
+
+- name: web-token/jwt-framework
+  ecosystem: composer
+  algorithms: [RS256, ES256, A256GCM]
+  pqcSupport: false
+  status: ok
+
+- name: spomky-labs/otphp
+  ecosystem: composer
+  algorithms: [HMAC-SHA1]
+  pqcSupport: false
+  status: ok
+
+- name: mdanter/ecc
+  ecosystem: composer
+  algorithms: [ECDSA, secp256k1]
+  pqcSupport: false
+  status: ok
+
+- name: ircmaxell/password-compat
+  ecosystem: composer
+  algorithms: [bcrypt]
+  pqcSupport: false
+  status: deprecated
+  flaggedAlgorithm: bcrypt
+  primitive: other
+  usage: key-storage
+  quantumStatus: review
+  severity: low
+  remediationId: remove-password-compat-polyfill
+  refs:
+    - "https://github.com/ircmaxell/password_compat"
+
+# --------------------------------------------------------------- nuget ---
+- name: BouncyCastle.Cryptography
+  ecosystem: nuget
+  algorithms: [RSA, AES, ECDSA, SHA-256, Kyber, Dilithium, ML-KEM, ML-DSA]
+  pqcSupport: true
+  status: ok
+
+- name: System.IdentityModel.Tokens.Jwt
+  ecosystem: nuget
+  algorithms: [HS256, RS256, ES256]
+  pqcSupport: false
+  status: ok
+
+- name: Microsoft.IdentityModel.Tokens
+  ecosystem: nuget
+  algorithms: [RS256, ES256, A256GCM]
+  pqcSupport: false
+  status: ok
+
+- name: NSec.Cryptography
+  ecosystem: nuget
+  algorithms: [Ed25519, X25519, XSalsa20-Poly1305]
+  pqcSupport: false
+  status: ok
+
+- name: Konscious.Security.Cryptography.Argon2
+  ecosystem: nuget
+  algorithms: [Argon2id]
+  pqcSupport: false
+  status: ok
+
+- name: libsodium-core
+  ecosystem: nuget
+  algorithms: [XSalsa20-Poly1305, Ed25519]
+  pqcSupport: false
+  status: ok
+
+- name: Org.BouncyCastle
+  ecosystem: nuget
+  algorithms: [RSA, AES, ECDSA]
+  pqcSupport: false
+  status: deprecated
+  flaggedAlgorithm: RSA
+  primitive: pke
+  usage: encryption
+  quantumStatus: review
+  severity: medium
+  remediationId: migrate-to-bouncycastle-cryptography
+  refs:
+    - "https://www.nuget.org/packages/BouncyCastle.Cryptography"
+
+# --------------------------------------------------------------- swift ---
+- name: swift-crypto
+  ecosystem: swift
+  algorithms: [SHA-256, AES-GCM, ChaChaPoly, P256, Ed25519, HKDF]
+  pqcSupport: false
+  status: ok
+
+- name: CryptoSwift
+  ecosystem: swift
+  algorithms: [AES, SHA-256, HMAC, ChaCha20, MD5, SHA1]
+  pqcSupport: false
+  status: ok
+
+- name: swift-certificates
+  ecosystem: swift
+  algorithms: [X.509]
+  pqcSupport: false
+  status: ok
+
+- name: Sodium
+  ecosystem: swift
+  algorithms: [XSalsa20-Poly1305, Ed25519, X25519]
+  pqcSupport: false
+  status: ok
+
+- name: JOSESwift
+  ecosystem: swift
+  algorithms: [RS256, ES256, A256GCM]
+  pqcSupport: false
+  status: ok
+
+- name: SwiftJWT
+  ecosystem: swift
+  algorithms: [HS256, RS256]
+  pqcSupport: false
+  status: deprecated
+  flaggedAlgorithm: none
+  primitive: signature
+  usage: signing
+  quantumStatus: review
+  severity: medium
+  remediationId: migrate-off-swiftjwt
+  refs:
+    - "https://github.com/Kitura/Swift-JWT"

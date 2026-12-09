@@ -1,0 +1,10 @@
+{
+  "must_detect": [
+    { "path": "java/RsaKeyGen.java", "algorithm": "RSA" },
+    { "path": "python/rsa_keys.py", "algorithm": "RSA" },
+    { "path": "go/sign.go", "algorithm": "RSA" },
+    { "path": "javascript/keys.js", "algorithm": "RSA" },
+    { "path": "javascript/package.json", "library": "jsonwebtoken" },
+    { "path": "config/nginx.conf", "algorithm": "RSA" }
+  ]
+}

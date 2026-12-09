@@ -1,0 +1,119 @@
+# Certificate and Key File Detection Rules
+# These rules detect cryptographic certificate and key files
+
+rules:
+  - id: CERT_PEM_FILE
+    title: PEM Certificate File Detected
+    category: certificate
+    algorithm: unknown
+    severity: high
+    confidence: 0.95
+    patterns:
+      - '-----BEGIN CERTIFICATE-----'
+      - '-----BEGIN X509 CERTIFICATE-----'
+    file_patterns:
+      - '\.(pem|crt|cer)$'
+    recommendation: >
+      Review this certificate file for the cryptographic algorithm used.
+      RSA and ECDSA certificates will need migration to post-quantum algorithms.
+      Consider implementing a certificate inventory and rotation plan.
+    extract_key_info: true
+
+  - id: RSA_PRIVATE_KEY
+    title: RSA Private Key File Detected
+    category: key_file
+    algorithm: RSA
+    severity: high
+    confidence: 0.98
+    patterns:
+      - '-----BEGIN RSA PRIVATE KEY-----'
+      - '-----BEGIN PRIVATE KEY-----[\s\S]*?RSA'
+    file_patterns:
+      - '\.(pem|key)$'
+      - 'id_rsa$'
+    recommendation: >
+      RSA private keys are vulnerable to quantum attacks. Plan migration to
+      post-quantum key exchange mechanisms like ML-KEM (Kyber). Ensure proper
+      key management and consider hardware security modules for key storage.
+    extract_key_info: true
+
+  - id: EC_PRIVATE_KEY
+    title: EC Private Key File Detected
+    category: key_file
+    algorithm: ECDSA
+    severity: high
+    confidence: 0.98
+    patterns:
+      - '-----BEGIN EC PRIVATE KEY-----'
+      - '-----BEGIN PRIVATE KEY-----[\s\S]*?(EC|secp|prime)'
+    file_patterns:
+      - '\.(pem|key)$'
+      - 'id_ecdsa$'
+    recommendation: >
+      Elliptic curve private keys (ECDSA/ECDH) are vulnerable to quantum attacks.
+      Plan migration to post-quantum signature algorithms like ML-DSA (Dilithium)
+      for signing or ML-KEM (Kyber) for key exchange.
+    extract_key_info: true
+
+  - id: SSH_RSA_KEY
+    title: SSH RSA Key Detected
+    category: key_file
+    algorithm: RSA
+    severity: high
+    confidence: 0.95
+    patterns:
+      - 'ssh-rsa\s+AAAA'
+    file_patterns:
+      - 'id_rsa(\.pub)?$'
+      - 'authorized_keys$'
+      - 'known_hosts$'
+    recommendation: >
+      SSH RSA keys are quantum-vulnerable. Consider migrating to quantum-safe
+      SSH key types when available. OpenSSH 9.0+ supports hybrid key exchange.
+      Monitor OpenSSH releases for post-quantum algorithm support.
+
+  - id: SSH_ECDSA_KEY
+    title: SSH ECDSA Key Detected
+    category: key_file
+    algorithm: ECDSA
+    severity: high
+    confidence: 0.95
+    patterns:
+      - 'ecdsa-sha2-nistp(256|384|521)\s+AAAA'
+    file_patterns:
+      - 'id_ecdsa(\.pub)?$'
+      - 'authorized_keys$'
+      - 'known_hosts$'
+    recommendation: >
+      SSH ECDSA keys are quantum-vulnerable. Consider migrating to quantum-safe
+      SSH key types when available. Monitor OpenSSH releases for PQ algorithm support.
+
+  - id: PKCS12_KEYSTORE
+    title: PKCS#12 Keystore Detected
+    category: key_file
+    algorithm: unknown
+    severity: medium
+    confidence: 0.90
+    patterns:
+      - '.+\.(p12|pfx)$'
+    file_patterns:
+      - '\.(p12|pfx)$'
+    recommendation: >
+      PKCS#12 keystores may contain RSA or EC keys that are quantum-vulnerable.
+      Extract and inventory the certificates and keys within these files.
+      Plan for migration to post-quantum algorithms.
+
+  - id: JAVA_KEYSTORE
+    title: Java Keystore (JKS) Detected
+    category: key_file
+    algorithm: unknown
+    severity: medium
+    confidence: 0.90
+    patterns:
+      - '.+\.(jks|keystore|truststore)$'
+    file_patterns:
+      - '\.(jks|keystore|truststore)$'
+    recommendation: >
+      Java keystores typically contain RSA or EC certificates.
+      Use keytool to inventory the cryptographic algorithms in use.
+      Plan migration to PKCS#12 format and post-quantum algorithms.

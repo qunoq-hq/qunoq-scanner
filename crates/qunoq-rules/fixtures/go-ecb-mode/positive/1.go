@@ -1,0 +1,1 @@
+mode := ecb.NewECBEncrypter(block)

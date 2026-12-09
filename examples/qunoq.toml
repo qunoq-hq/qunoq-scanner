@@ -1,0 +1,15 @@
+# Example policy. Put it at the root of your repository as qunoq.toml.
+fail_on = "high"
+gate = "source"
+exclude = ["docs/**", "examples/**"]
+
+[[allow]]
+algorithm = "RSA"
+path = "src/integrations/partner/**"
+reason = "Partner API only accepts RS256 until its 2027 upgrade (ticket SEC-142)"
+expires = "2027-06-30"
+
+[[allow]]
+algorithm = "MD5"
+path = "tools/cache_key.py"
+reason = "MD5 used as a non-security cache key"

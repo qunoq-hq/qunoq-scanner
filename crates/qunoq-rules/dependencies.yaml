@@ -1,0 +1,230 @@
+# Dependency Detection Rules
+# These rules detect cryptographic library dependencies
+
+rules:
+  - id: DEP_BOUNCYCASTLE
+    title: BouncyCastle Cryptography Library
+    category: dependency
+    algorithm: unknown
+    severity: medium
+    confidence: 0.90
+    patterns:
+      - 'org\.bouncycastle'
+      - 'bcprov-jdk'
+      - 'bcpkix-jdk'
+      - 'bcmail-jdk'
+      - 'bctls-jdk'
+    file_patterns:
+      - 'pom\.xml$'
+      - 'build\.gradle(\.kts)?$'
+      - '\.gradle$'
+    recommendation: >
+      BouncyCastle is a comprehensive crypto library with traditional algorithms.
+      Monitor BouncyCastle releases for post-quantum algorithm support.
+      BouncyCastle has begun adding PQ algorithms in recent versions.
+
+  - id: DEP_JOSE_JWT_NODE
+    title: Node.js JWT/JOSE Library
+    category: dependency
+    algorithm: unknown
+    severity: medium
+    confidence: 0.85
+    patterns:
+      - '"jsonwebtoken"'
+      - '"jose"'
+      - '"node-jose"'
+      - '"jwt-simple"'
+      - '"express-jwt"'
+      - '"passport-jwt"'
+    file_patterns:
+      - 'package\.json$'
+    recommendation: >
+      JWT libraries typically use RSA or ECDSA for signing.
+      Review JWT configuration for algorithm selection.
+      Plan migration to post-quantum signature algorithms when supported.
+
+  - id: DEP_JOSE_JWT_PYTHON
+    title: Python JWT/JOSE Library
+    category: dependency
+    algorithm: unknown
+    severity: medium
+    confidence: 0.85
+    patterns:
+      - 'PyJWT'
+      - 'python-jose'
+      - 'pyjwt'
+      - 'authlib'
+      - 'jwcrypto'
+    file_patterns:
+      - 'requirements\.txt$'
+      - 'setup\.py$'
+      - 'pyproject\.toml$'
+      - 'Pipfile$'
+    recommendation: >
+      Python JWT libraries use RSA or ECDSA for signing.
+      Review JWT configuration for algorithm selection.
+      Monitor library updates for post-quantum support.
+
+  - id: DEP_NODE_FORGE
+    title: Node Forge Cryptography Library
+    category: dependency
+    algorithm: unknown
+    severity: medium
+    confidence: 0.85
+    patterns:
+      - '"node-forge"'
+      - '"forge":\s*"'
+      - 'require\s*\(\s*["'']node-forge["'']\s*\)'
+      - 'from\s+["'']node-forge["'']'
+    file_patterns:
+      - 'package\.json$'
+      - '\.js$'
+      - '\.ts$'
+    recommendation: >
+      Node Forge provides RSA, AES, and other crypto primitives.
+      Review usage for RSA key generation and encryption.
+      Plan migration to post-quantum algorithms when available.
+
+  - id: DEP_CRYPTO_JS
+    title: CryptoJS Library
+    category: dependency
+    algorithm: unknown
+    severity: low
+    confidence: 0.80
+    patterns:
+      - '"crypto-js"'
+      - 'require\s*\(\s*["'']crypto-js["'']\s*\)'
+      - 'from\s+["'']crypto-js["'']'
+    file_patterns:
+      - 'package\.json$'
+      - '\.js$'
+      - '\.ts$'
+    recommendation: >
+      CryptoJS primarily provides symmetric encryption (AES) and hashing.
+      AES is considered quantum-resistant with doubled key sizes.
+      Review any RSA usage if present.
+
+  - id: DEP_PYTHON_CRYPTO
+    title: Python Cryptography Library
+    category: dependency
+    algorithm: unknown
+    severity: medium
+    confidence: 0.90
+    patterns:
+      - 'cryptography'
+      - 'pycryptodome'
+      - 'pycrypto'
+      - 'pyopenssl'
+      - 'M2Crypto'
+    file_patterns:
+      - 'requirements\.txt$'
+      - 'setup\.py$'
+      - 'pyproject\.toml$'
+      - 'Pipfile$'
+    recommendation: >
+      Python cryptography libraries provide RSA and EC primitives.
+      Monitor library updates for post-quantum algorithm support.
+      Consider liboqs-python for experimental PQ implementations.
+
+  - id: DEP_LIBSODIUM
+    title: Libsodium Cryptography Library
+    category: dependency
+    algorithm: unknown
+    severity: low
+    confidence: 0.85
+    patterns:
+      - 'libsodium'
+      - 'sodium'
+      - 'tweetnacl'
+      - 'nacl'
+      - 'pynacl'
+    file_patterns:
+      - 'package\.json$'
+      - 'requirements\.txt$'
+      - 'go\.mod$'
+      - 'Cargo\.toml$'
+    recommendation: >
+      Libsodium uses Curve25519 for key exchange and Ed25519 for signatures.
+      These are quantum-vulnerable but provide good classical security.
+      Monitor for post-quantum updates to the NaCl/Sodium ecosystem.
+
+  - id: DEP_OPENSSL_BINDINGS
+    title: OpenSSL Language Bindings
+    category: dependency
+    algorithm: unknown
+    severity: medium
+    confidence: 0.80
+    patterns:
+      - 'openssl'
+      - 'pyopenssl'
+      - 'rust-openssl'
+      - 'openssl-sys'
+    file_patterns:
+      - 'requirements\.txt$'
+      - 'Cargo\.toml$'
+      - 'go\.mod$'
+    recommendation: >
+      OpenSSL bindings provide access to RSA, EC, and other algorithms.
+      OpenSSL 3.x has provider support for post-quantum algorithms.
+      Monitor OpenSSL updates and consider enabling PQ providers.
+
+  - id: DEP_JAVA_SECURITY
+    title: Java Security/Crypto Dependencies
+    category: dependency
+    algorithm: unknown
+    severity: medium
+    confidence: 0.80
+    patterns:
+      - 'javax\.crypto'
+      - 'java\.security'
+      - 'conscrypt'
+      - 'google-tink'
+      - 'aws-encryption-sdk'
+    file_patterns:
+      - 'pom\.xml$'
+      - 'build\.gradle(\.kts)?$'
+      - '\.java$'
+    recommendation: >
+      Java crypto dependencies may use RSA or EC algorithms.
+      Review algorithm selection in security configurations.
+      Monitor for post-quantum support in JDK and dependencies.
+
+  - id: DEP_GO_CRYPTO
+    title: Go Cryptography Dependencies
+    category: dependency
+    algorithm: unknown
+    severity: medium
+    confidence: 0.80
+    patterns:
+      - 'golang\.org/x/crypto'
+      - 'github\.com/cloudflare/circl'
+      - 'go-jose'
+      - 'golang-jwt'
+    file_patterns:
+      - 'go\.mod$'
+      - 'go\.sum$'
+    recommendation: >
+      Go crypto packages include RSA and ECDSA implementations.
+      Cloudflare's circl library offers experimental PQ algorithms.
+      Monitor golang.org/x/crypto for official PQ support.
+
+  - id: DEP_RUST_CRYPTO
+    title: Rust Cryptography Dependencies
+    category: dependency
+    algorithm: unknown
+    severity: medium
+    confidence: 0.80
+    patterns:
+      - 'ring\s*='
+      - 'rustls\s*='
+      - 'openssl\s*='
+      - 'rsa\s*='
+      - 'p256\s*='
+      - 'p384\s*='
+      - 'pqcrypto'
+    file_patterns:
+      - 'Cargo\.toml$'
+    recommendation: >
+      Rust crypto crates include RSA and EC implementations.
+      The pqcrypto crate provides post-quantum algorithm bindings.
+      Monitor RustCrypto project for official PQ support.

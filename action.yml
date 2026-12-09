@@ -1,0 +1,140 @@
+name: Qunoq post-quantum scan
+description: Find quantum-vulnerable and broken cryptography in code, binaries and dependencies. Fails on policy and uploads SARIF to code scanning.
+author: Qunoq
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  path:
+    description: Directory, file or image archive to scan.
+    default: "."
+  fail-on:
+    description: Fail the job on findings at or above this severity (critical, high, medium, low, never). A qunoq.toml in the repository overrides the default; this input, when set, overrides both.
+    default: ""
+  version:
+    description: Scanner version to install, for example 0.1.0, or "latest".
+    default: latest
+  upload-sarif:
+    description: Upload SARIF to GitHub code scanning. Needs the security-events write permission.
+    default: "true"
+  artifact:
+    description: Upload the HTML, SARIF, JSON and CBOM reports as a workflow artifact.
+    default: "true"
+  args:
+    description: Extra arguments for qunoq ci, for example "--exclude docs/**".
+    default: ""
+  qunoq-token:
+    description: Optional. A Qunoq API token. When set, findings metadata (never source code) is uploaded to your Qunoq account. Leave empty to keep everything on the runner.
+    default: ""
+  api-url:
+    description: Qunoq API base URL for uploads.
+    default: ""
+
+outputs:
+  grade:
+    description: Readiness grade, A to F.
+    value: ${{ steps.scan.outputs.grade }}
+  score:
+    description: Readiness score, 0 to 100.
+    value: ${{ steps.scan.outputs.score }}
+  findings:
+    description: Number of open findings.
+    value: ${{ steps.scan.outputs.findings }}
+  blocking:
+    description: Number of findings that fail the policy.
+    value: ${{ steps.scan.outputs.blocking }}
+  sarif:
+    description: Path to the SARIF file.
+    value: ${{ steps.scan.outputs.sarif }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install qunoq
+      shell: bash
+      env:
+        QUNOQ_VERSION: ${{ inputs.version }}
+        QUNOQ_REPO: qunoq-hq/qunoq-scanner
+      run: |
+        set -euo pipefail
+        case "${RUNNER_OS}-${RUNNER_ARCH}" in
+          Linux-X64)   target=x86_64-unknown-linux-gnu ;;
+          Linux-ARM64) target=aarch64-unknown-linux-gnu ;;
+          macOS-X64)   target=x86_64-apple-darwin ;;
+          macOS-ARM64) target=aarch64-apple-darwin ;;
+          Windows-X64) target=x86_64-pc-windows-msvc ;;
+          *) echo "::error::Unsupported runner ${RUNNER_OS}-${RUNNER_ARCH}"; exit 1 ;;
+        esac
+        if [ "$QUNOQ_VERSION" = "latest" ]; then
+          base="https://github.com/${QUNOQ_REPO}/releases/latest/download"
+        else
+          base="https://github.com/${QUNOQ_REPO}/releases/download/v${QUNOQ_VERSION#v}"
+        fi
+        dir="${RUNNER_TEMP}/qunoq"
+        mkdir -p "$dir"
+        cd "$dir"
+        asset="qunoq-${target}.tar.gz"
+        curl -fsSL --retry 3 -o "$asset" "${base}/${asset}"
+        curl -fsSL --retry 3 -o "${asset}.sha256" "${base}/${asset}.sha256"
+        if command -v sha256sum >/dev/null; then sum=$(sha256sum "$asset" | cut -d' ' -f1); else sum=$(shasum -a 256 "$asset" | cut -d' ' -f1); fi
+        [ "$sum" = "$(cut -d' ' -f1 "${asset}.sha256")" ] || { echo "::error::Checksum mismatch for ${asset}"; exit 1; }
+        tar -xzf "$asset"
+        echo "$dir" >> "$GITHUB_PATH"
+
+    - name: Scan
+      id: scan
+      shell: bash
+      env:
+        SCAN_PATH: ${{ inputs.path }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        EXTRA_ARGS: ${{ inputs.args }}
+        QUNOQ_TOKEN: ${{ inputs.qunoq-token }}
+        API_URL: ${{ inputs.api-url }}
+      run: |
+        set +e
+        out="${RUNNER_TEMP}/qunoq-report"
+        mkdir -p "$out"
+        args=(ci "$SCAN_PATH" --sarif "$out/qunoq.sarif" --json "$out/qunoq.json" --html "$out/qunoq-report.html" --cbom "$out/qunoq.cdx.json" --markdown "$out/summary.md")
+        [ -n "$FAIL_ON" ] && args+=(--fail-on "$FAIL_ON")
+        [ -n "$QUNOQ_TOKEN" ] && args+=(--upload)
+        [ -n "$API_URL" ] && export QUNOQ_API_URL="$API_URL"
+        # shellcheck disable=SC2206
+        [ -n "$EXTRA_ARGS" ] && args+=($EXTRA_ARGS)
+        qunoq "${args[@]}"
+        code=$?
+        if [ -f "$out/summary.md" ]; then cat "$out/summary.md" >> "$GITHUB_STEP_SUMMARY"; fi
+        if [ -f "$out/qunoq.json" ]; then
+          echo "grade=$(jq -r '.summary.grade' "$out/qunoq.json")" >> "$GITHUB_OUTPUT"
+          echo "score=$(jq -r '.summary.score' "$out/qunoq.json")" >> "$GITHUB_OUTPUT"
+          echo "findings=$(jq -r '.findings | length' "$out/qunoq.json")" >> "$GITHUB_OUTPUT"
+          echo "blocking=$(jq -r '.gate.blocking' "$out/qunoq.json")" >> "$GITHUB_OUTPUT"
+        fi
+        echo "sarif=$out/qunoq.sarif" >> "$GITHUB_OUTPUT"
+        echo "dir=$out" >> "$GITHUB_OUTPUT"
+        echo "code=$code" >> "$GITHUB_OUTPUT"
+        exit 0
+
+    - name: Upload SARIF to code scanning
+      if: inputs.upload-sarif == 'true' && hashFiles(format('{0}/qunoq-report/qunoq.sarif', runner.temp)) != ''
+      uses: github/codeql-action/upload-sarif@v3
+      continue-on-error: true
+      with:
+        sarif_file: ${{ steps.scan.outputs.sarif }}
+        category: qunoq
+
+    - name: Upload reports
+      if: inputs.artifact == 'true'
+      uses: actions/upload-artifact@v4
+      with:
+        name: qunoq-report
+        path: ${{ steps.scan.outputs.dir }}
+        if-no-files-found: ignore
+
+    - name: Apply policy
+      shell: bash
+      env:
+        CODE: ${{ steps.scan.outputs.code }}
+      run: |
+        if [ "$CODE" = "1" ]; then echo "::error::Qunoq policy failed: see the job summary and the qunoq-report artifact."; exit 1; fi
+        if [ "$CODE" != "0" ]; then echo "::error::qunoq exited with code $CODE"; exit "$CODE"; fi

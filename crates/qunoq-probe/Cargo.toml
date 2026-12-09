@@ -1,0 +1,16 @@
+[package]
+name = "qunoq-probe"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Read-only TLS and SSH endpoint probes for post-quantum readiness"
+
+[dependencies]
+chrono.workspace = true
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12", "logging"] }
+webpki-roots = "1"
+x509-parser.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

@@ -1,0 +1,1 @@
+key = paramiko.DSSKey.generate()

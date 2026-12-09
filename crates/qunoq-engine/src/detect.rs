@@ -1,0 +1,535 @@
+use aho_corasick::AhoCorasick;
+use once_cell::sync::Lazy;
+use qunoq_rules::{
+    family_of, is_classically_broken, key_bits_from, normalize_algorithm, risk_of, CompiledRule,
+    RULES,
+};
+use regex::Regex;
+
+use crate::model::CryptoAsset;
+
+static PREFILTER: Lazy<AhoCorasick> = Lazy::new(|| {
+    let mut lits: Vec<String> = RULES.iter().flat_map(|r| r.literals.clone()).collect();
+    lits.extend(
+        [
+            "BEGIN CERTIFICATE",
+            "BEGIN RSA PRIVATE KEY",
+            "BEGIN EC PRIVATE KEY",
+            "BEGIN PRIVATE KEY",
+            "ssh-rsa",
+            "ecdsa-sha2",
+            "KeyPairGenerator",
+            "generate_private_key",
+            "crypto/rsa",
+            "crypto/ecdsa",
+            "ML-KEM",
+            "ML-DSA",
+            "Kyber",
+            "Dilithium",
+        ]
+        .into_iter()
+        .map(str::to_string),
+    );
+    AhoCorasick::builder()
+        .ascii_case_insensitive(false)
+        .build(lits)
+        .expect("prefilter")
+});
+
+static KEY_SIZE: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?:initialize|keySize|key_size|bits|modulus)\s*[\(=: ]\s*(\d{3,5})").unwrap()
+});
+
+/// Whole-line comments in the languages we scan. A mention in a comment is not a use of cryptography.
+pub fn is_comment_line(line: &str) -> bool {
+    let t = line.trim_start();
+    t.starts_with("//")
+        || t.starts_with("/*")
+        || t.starts_with("* ")
+        || t == "*"
+        || t.starts_with("*/")
+        || t.starts_with("<!--")
+        || t.starts_with("-- ")
+        || t.starts_with(";;")
+        || (t.starts_with('#')
+            && !t.starts_with("#include")
+            && !t.starts_with("#define")
+            && !t.starts_with("#[")
+            && !t.starts_with("#!"))
+}
+
+/// `ECDSA_WITH_SHA1 = ObjectIdentifier(...)`, `ECDSA = 3`: constant tables and enums name algorithms without using them.
+static CONST_DECL: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(
+        r#"^\s*(?:(?:pub\s+)?(?:static\s+)?(?:const|final)\s+\w+\s+)?[A-Z][A-Z0-9_]{2,}\s*[:=]\s*"#,
+    )
+    .unwrap()
+});
+
+/// Manifest lines that describe the project itself (its module path, name, homepage ...), not a dependency.
+static OWN_PROJECT_NAME: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r#"(?i)^\s*(?:module\s|"?(?:name|homepage|repository|documentation|source|bugs|url)"?\s*[=:])"#).unwrap()
+});
+
+static SIZE_TOKEN: Lazy<Regex> = Lazy::new(|| Regex::new(r"\b(1024|2048|3072|4096)\b").unwrap());
+
+pub fn prefilter_hit(bytes: &[u8]) -> bool {
+    PREFILTER.is_match(bytes)
+}
+
+pub fn detect_in_file(path: &str, text: &str) -> Vec<CryptoAsset> {
+    // Legacy rules share the global prefilter; extended rules are gated individually
+    // (see `CompiledRule::may_match`), so a file can skip the former and still hit the latter.
+    let legacy_ok = prefilter_hit(text.as_bytes()) || path_looks_crypto(path);
+    let mut out = Vec::new();
+    for rule in RULES.iter() {
+        if rule.is_extended() {
+            if !matches_path(rule, path) || !rule.may_match(text) {
+                continue;
+            }
+            detect_extended(rule, path, text, &mut out);
+            continue;
+        }
+        if !legacy_ok {
+            continue;
+        }
+        if !rule.file_patterns.is_empty() && !matches_path(rule, path) {
+            continue;
+        }
+        // PEM keys and certificates are read by the parser (parse.rs), which knows the real algorithm and line.
+        if rule.category == "certificate" || rule.category == "key_file" {
+            continue;
+        }
+        // `module github.com/acme/jwt` (go.mod), `name = "PyJWT"` / `Homepage = ".../pyjwt"` (pyproject) and
+        // `"name": "jsonwebtoken"` (package.json) name the project itself, not a dependency it pulls in.
+        let own_module_line = |line: &str| {
+            rule.category == "dependency" && OWN_PROJECT_NAME.is_match(line) && {
+                let file = path.rsplit('/').next().unwrap_or(path);
+                matches!(
+                    file,
+                    "go.mod"
+                        | "pyproject.toml"
+                        | "setup.py"
+                        | "setup.cfg"
+                        | "package.json"
+                        | "composer.json"
+                )
+            }
+        };
+        for (i, line) in text.lines().enumerate() {
+            if is_comment_line(line) || CONST_DECL.is_match(line) || own_module_line(line) {
+                continue;
+            }
+            if let Some(pat) = rule.patterns.iter().find(|p| p.is_match(line)) {
+                let _ = pat;
+                let algo = infer_algorithm(rule, line);
+                let key_size = KEY_SIZE
+                    .captures(line)
+                    .and_then(|c| c.get(1))
+                    .and_then(|m| m.as_str().parse().ok());
+                out.push(asset_from_rule(
+                    rule,
+                    path,
+                    i as u32 + 1,
+                    line,
+                    &algo,
+                    key_size,
+                ));
+                break;
+            }
+        }
+    }
+    out
+}
+
+fn detect_extended(rule: &CompiledRule, path: &str, text: &str, out: &mut Vec<CryptoAsset>) {
+    for (i, line) in text.lines().enumerate() {
+        if is_comment_line(line) {
+            continue;
+        }
+        let Some(re) = rule.patterns.iter().find(|p| p.is_match(line)) else {
+            continue;
+        };
+        let caps = re.captures(line);
+        let group = |name: &Option<String>| {
+            let name = name.as_deref()?;
+            caps.as_ref()?.name(name).map(|m| m.as_str().to_string())
+        };
+        let matched = caps
+            .as_ref()
+            .and_then(|c| c.get(0))
+            .map(|m| m.as_str())
+            .unwrap_or(line);
+        let key_size = group(&rule.key_size_group).and_then(|s| key_bits_from(&s));
+        let algo = extended_algorithm(
+            rule,
+            group(&rule.algorithm_group).as_deref(),
+            key_size,
+            matched,
+        );
+        out.push(asset_from_extended(
+            rule,
+            path,
+            i as u32 + 1,
+            line,
+            &algo,
+            key_size,
+        ));
+    }
+}
+
+/// Resolve the reported algorithm: captured token (normalised) else the rule default,
+/// then decorate with key size / curve and refine generic PQC rules by what matched.
+fn extended_algorithm(
+    rule: &CompiledRule,
+    captured: Option<&str>,
+    key_size: Option<u32>,
+    matched: &str,
+) -> String {
+    let mut algo = captured
+        .and_then(normalize_algorithm)
+        .map(|a| match &rule.algorithm_suffix {
+            Some(sfx) => format!("{a}{sfx}"),
+            None => a,
+        })
+        .unwrap_or_else(|| rule.algorithm.clone());
+    if rule.posture.as_deref() == Some("PQC") {
+        let m = matched.to_ascii_lowercase();
+        if m.contains("dilithium") || m.contains("dsa") || m.contains("_sig") {
+            algo = if m.contains("slh") || m.contains("sphincs") {
+                "SLH-DSA"
+            } else {
+                "ML-DSA"
+            }
+            .into();
+        } else if m.contains("sphincs") {
+            algo = "SLH-DSA".into();
+        }
+    }
+    if let Some(bits) = key_size {
+        match algo.as_str() {
+            "RSA" | "DH" | "DSA" if bits >= 512 => algo = format!("{algo}-{bits}"),
+            "ECDSA" if matches!(bits, 224 | 256 | 384 | 521) => algo = format!("ECDSA-P{bits}"),
+            _ => {}
+        }
+    }
+    algo
+}
+
+fn extended_purpose(rule: &CompiledRule) -> &'static str {
+    match rule.usage.as_deref().unwrap_or("other") {
+        "signing" => "Digital signature",
+        "encryption" => "Data encryption",
+        "hashing" => "Hashing",
+        "key-exchange" | "tls" => "Key exchange",
+        "ssh" => "SSH",
+        "certificate" => "Certificate",
+        "keygen" | "key-generation" => "Key generation",
+        _ => match rule.primitive.as_deref().unwrap_or("other") {
+            "pke" | "block-cipher" | "stream-cipher" => "Data encryption",
+            "signature" => "Digital signature",
+            "hash" => "Hashing",
+            "mac" => "Authentication",
+            "kdf" => "Key derivation",
+            "rng" => "Random generation",
+            _ => "Key exchange",
+        },
+    }
+}
+
+fn asset_from_extended(
+    rule: &CompiledRule,
+    path: &str,
+    line: u32,
+    evidence: &str,
+    algo: &str,
+    key_size: Option<u32>,
+) -> CryptoAsset {
+    // A broken primitive is never "merely quantum vulnerable", whatever the rule says.
+    let posture = match rule.posture.as_deref() {
+        Some(_) if is_classically_broken(algo) => "Investigate",
+        Some(p) => p,
+        None => risk_of(algo),
+    };
+    CryptoAsset {
+        id: format!("{}:{}:{}", rule.id, path, line),
+        asset_type: rule.category.clone(),
+        path: path.to_string(),
+        line: Some(line),
+        algorithm: algo.to_string(),
+        family: family_of(algo).to_string(),
+        purpose: extended_purpose(rule).to_string(),
+        library: None,
+        key_size,
+        confidence: rule.confidence,
+        quantum_posture: posture.to_string(),
+        evidence: evidence.trim().chars().take(240).collect(),
+        rule_id: rule.id.clone(),
+        snippet: String::new(),
+        snippet_start: 0,
+        recommendation: rule.recommendation.clone(),
+    }
+}
+
+fn matches_path(rule: &CompiledRule, path: &str) -> bool {
+    rule.file_patterns.iter().any(|re| re.is_match(path))
+}
+
+fn path_looks_crypto(path: &str) -> bool {
+    let p = path.to_ascii_lowercase();
+    p.ends_with(".pem")
+        || p.ends_with(".crt")
+        || p.ends_with(".cer")
+        || p.ends_with(".key")
+        || p.ends_with(".p12")
+        || p.ends_with(".pfx")
+        || p.ends_with(".jks")
+        || p.ends_with("authorized_keys")
+        || p.ends_with("id_rsa")
+        || p.ends_with("openssl.cnf")
+}
+
+fn infer_algorithm(rule: &CompiledRule, line: &str) -> String {
+    if rule.algorithm != "unknown" && rule.algorithm != "TLS" {
+        // Only RSA/DH/DSA have a modulus size worth naming, and only from a standalone number,
+        // never from a timestamp or id that happens to contain "1024".
+        if matches!(rule.algorithm.as_str(), "RSA" | "DH" | "DSA") {
+            if let Some(m) = SIZE_TOKEN.captures(line).and_then(|c| c.get(1)) {
+                return format!("{}-{}", rule.algorithm, m.as_str());
+            }
+        }
+        return rule.algorithm.clone();
+    }
+    if line.contains("ML-KEM") || line.contains("Kyber") {
+        return "ML-KEM-768".into();
+    }
+    if line.contains("ML-DSA") || line.contains("Dilithium") {
+        return "ML-DSA-65".into();
+    }
+    if line.contains("RSA") {
+        return "RSA".into();
+    }
+    if line.contains("ECDSA") || line.contains("ECDH") {
+        return "ECDSA".into();
+    }
+    rule.algorithm.clone()
+}
+
+fn asset_from_rule(
+    rule: &CompiledRule,
+    path: &str,
+    line: u32,
+    evidence: &str,
+    algo: &str,
+    key_size: Option<u32>,
+) -> CryptoAsset {
+    let purpose = match rule.category.as_str() {
+        "certificate" => "Certificate",
+        "key_file" => "Key material",
+        "tls_config" => "Key exchange",
+        "dependency" => "Library",
+        _ if rule.id.starts_with("JWT_") => "Digital signature",
+        _ => infer_purpose(evidence),
+    };
+    CryptoAsset {
+        id: format!("{}:{}:{}", rule.id, path, line),
+        asset_type: rule.category.clone(),
+        path: path.to_string(),
+        line: Some(line),
+        algorithm: algo.to_string(),
+        family: family_of(algo).to_string(),
+        purpose: purpose.to_string(),
+        library: None,
+        key_size,
+        confidence: rule.confidence,
+        quantum_posture: risk_of(algo).to_string(),
+        evidence: evidence.trim().chars().take(240).collect(),
+        rule_id: rule.id.clone(),
+        snippet: String::new(),
+        snippet_start: 0,
+        recommendation: rule.recommendation.clone(),
+    }
+}
+
+fn infer_purpose(line: &str) -> &'static str {
+    let l = line.to_ascii_lowercase();
+    if l.contains("sign")
+        || l.contains("verify")
+        || l.contains("jwt")
+        || l.contains("dsa")
+        || l.contains("pss")
+    {
+        "Digital signature"
+    } else if l.contains("keyagreement")
+        || l.contains("ecdh")
+        || l.contains("exchange")
+        || l.contains("kex")
+    {
+        "Key exchange"
+    } else if l.contains("cipher") || l.contains("encrypt") || l.contains("oaep") {
+        "Data encryption"
+    } else if l.contains("generate")
+        || l.contains("keygen")
+        || l.contains("genrsa")
+        || l.contains("keypair")
+    {
+        "Key generation"
+    } else {
+        // Unknown use of a public-key primitive: assume the riskier key-establishment use.
+        "Key exchange"
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn php_openssl_phpseclib_and_jwt_are_detected_and_hmac_is_not() {
+        let src = "<?php\n// RSA in a comment is not usage\n$k = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC]);\nopenssl_sign($d, $sig, $key, OPENSSL_ALGO_SHA256);\nopenssl_public_encrypt($p, $e, $pub);\n$x = hash('sha1', $b);\n$c = openssl_encrypt($d, 'des-ede3-cbc', $k);\n$t = JWT::encode($payload, $priv, 'RS256');\n$r = \\phpseclib3\\Crypt\\RSA::createKey(2048);\n$m = hash_hmac('sha256', $b, $s);\n";
+        let hits = detect_in_file("src/Crypto.php", src);
+        let got: Vec<(u32, &str)> = hits
+            .iter()
+            .map(|a| (a.line.unwrap_or(0), a.algorithm.as_str()))
+            .collect();
+        for want in [
+            (3, "ECDSA"),
+            (4, "RSA/ECDSA"),
+            (5, "RSA"),
+            (6, "SHA-1"),
+            (7, "3DES"),
+            (8, "RSA"),
+            (9, "RSA"),
+        ] {
+            assert!(got.contains(&want), "missing {want:?} in {got:?}");
+        }
+        assert!(
+            !got.iter().any(|(l, _)| *l == 2 || *l == 10),
+            "comment or HMAC flagged: {got:?}"
+        );
+        let keygen = hits.iter().find(|a| a.line == Some(3)).unwrap();
+        assert_eq!(keygen.purpose, "Key generation");
+    }
+
+    #[test]
+    fn detects_python_rsa() {
+        let hits = detect_in_file(
+            "app.py",
+            "from cryptography.hazmat.primitives.asymmetric import rsa\nrsa.generate_private_key(65537, 2048)\n",
+        );
+        assert!(!hits.is_empty());
+        assert!(hits.iter().any(|h| h.algorithm.contains("RSA")));
+    }
+
+    #[test]
+    fn ignores_comments_and_constant_tables() {
+        let go = "package acme\n//\tkey, err := rsa.GenerateKey(rand.Reader, 2048)\n";
+        assert!(
+            detect_in_file("acme.go", go).is_empty(),
+            "commented-out code is not a use"
+        );
+        let py = "ECDSA_WITH_SHA1 = ObjectIdentifier(\"1.2.840.10045.4.1\")\nECDSA = 3\n";
+        assert!(detect_in_file("_oid.py", py)
+            .iter()
+            .all(|a| a.rule_id != "EC_CRYPTO_PYTHON"));
+    }
+
+    #[test]
+    fn never_infers_an_ecdsa_key_size_from_unrelated_numbers() {
+        let js = "const t = { alg: 'ES512', exp: 4102444800 };\n";
+        assert!(detect_in_file("mocks.js", js)
+            .iter()
+            .all(|a| !a.algorithm.contains("1024")));
+    }
+
+    #[test]
+    fn jwt_algorithms_are_signatures() {
+        let hits = detect_in_file("index.js", "const alg = 'RS256';\n");
+        assert!(hits
+            .iter()
+            .filter(|a| a.rule_id.starts_with("JWT_"))
+            .all(|a| a.purpose == "Digital signature"));
+    }
+
+    #[test]
+    fn rsa_ecb_in_jca_is_not_ecb_mode() {
+        let java = "Cipher c = Cipher.getInstance(\"RSA/ECB/OAEPwithSHA1andMGF1Padding\");\n";
+        assert!(detect_in_file("A.java", java)
+            .iter()
+            .all(|a| !a.algorithm.contains("ECB")));
+        let aes = "Cipher c = Cipher.getInstance(\"AES/ECB/PKCS5Padding\");\n";
+        assert!(detect_in_file("A.java", aes)
+            .iter()
+            .any(|a| a.algorithm == "AES-ECB"));
+    }
+
+    #[test]
+    fn ecdsa_keygen_is_labelled_ecdsa() {
+        let go =
+            "package k\nfunc f() { k, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader) }\n";
+        let hits = detect_in_file("k.go", go);
+        assert!(hits.iter().any(|a| a.algorithm.starts_with("ECDSA")));
+        assert!(hits.iter().all(|a| a.algorithm != "DSA"));
+    }
+
+    #[test]
+    fn go_mod_module_directive_is_not_a_dependency() {
+        let gomod = "module github.com/golang-jwt/jwt/v5\n\ngo 1.21\n";
+        assert!(detect_in_file("go.mod", gomod).is_empty());
+        let dep = "module example.com/app\n\nrequire golang.org/x/crypto v0.30.0\n";
+        assert!(detect_in_file("go.mod", dep)
+            .iter()
+            .any(|a| a.line == Some(3)));
+        let py = "[project]\nname = \"PyJWT\"\ndependencies = [\"python-jose\"]\n";
+        assert!(detect_in_file("pyproject.toml", py)
+            .iter()
+            .all(|a| a.line != Some(2)));
+        let py = "[project]\nname = \"PyJWT\"\n[project.urls]\nHomepage = \"https://github.com/jpadilla/pyjwt\"\n";
+        assert!(detect_in_file("pyproject.toml", py).is_empty());
+        let npm =
+            "{\n  \"name\": \"jsonwebtoken\",\n  \"dependencies\": { \"jws\": \"^4.0.1\" }\n}\n";
+        assert!(detect_in_file("package.json", npm)
+            .iter()
+            .all(|a| a.line != Some(2)));
+        let req = "pyjwt==2.8.0\n";
+        assert!(
+            !detect_in_file("requirements.txt", req).is_empty(),
+            "a real dependency still counts"
+        );
+    }
+
+    #[test]
+    fn eddsa_is_detected_in_go_and_python_but_not_in_comments() {
+        let go = "package jwt\n\nimport (\n\t\"crypto/ed25519\"\n\t\"errors\"\n)\n\n// ed25519.Verify(key, msg, sig) in a comment\nfunc v() bool { return ed25519.Verify(k, m, s) }\n";
+        let hits: Vec<_> = detect_in_file("ed25519.go", go)
+            .into_iter()
+            .filter(|a| a.family == "EdDSA")
+            .collect();
+        assert_eq!(
+            hits.iter().map(|a| a.line.unwrap()).collect::<Vec<_>>(),
+            vec![4, 9]
+        );
+        assert!(hits.iter().all(|a| a.algorithm == "Ed25519"
+            && a.purpose == "Digital signature"
+            && a.quantum_posture == "Vulnerable"));
+
+        let py = "try:\n    from cryptography.hazmat.primitives.asymmetric.ed448 import (\n        Ed448PrivateKey,\n    )\n    from cryptography.hazmat.primitives.asymmetric.ed25519 import (\n        Ed25519PrivateKey,\n    )\nexcept ModuleNotFoundError:\n    pass\n# from cryptography.hazmat.primitives.asymmetric import ed25519\nk = Ed25519PrivateKey.from_private_bytes(d)\n";
+        let hits: Vec<_> = detect_in_file("jwt/algorithms.py", py)
+            .into_iter()
+            .filter(|a| a.family == "EdDSA")
+            .collect();
+        let got: Vec<_> = hits
+            .iter()
+            .map(|a| (a.line.unwrap(), a.algorithm.as_str()))
+            .collect();
+        assert_eq!(got, vec![(2, "Ed448"), (5, "Ed25519"), (11, "Ed25519")]);
+    }
+
+    #[test]
+    fn prefilter_skips_prose() {
+        assert!(!prefilter_hit(
+            b"the quick brown fox jumps over the lazy dog"
+        ));
+        assert!(prefilter_hit(b"KeyPairGenerator.getInstance"));
+    }
+}

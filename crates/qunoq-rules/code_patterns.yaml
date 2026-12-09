@@ -1,0 +1,226 @@
+# Code Pattern Detection Rules
+# These rules detect cryptographic usage patterns in source code
+
+rules:
+  - id: RSA_KEYGEN_JAVA
+    title: RSA Key Generation in Java
+    category: code_pattern
+    algorithm: RSA
+    severity: high
+    confidence: 0.90
+    patterns:
+      - 'KeyPairGenerator\.getInstance\s*\(\s*["'']RSA["'']\s*\)'
+      - 'KeyFactory\.getInstance\s*\(\s*["'']RSA["'']\s*\)'
+      - 'Cipher\.getInstance\s*\([^)]*RSA[^)]*\)'
+      - 'RSAPublicKeySpec'
+      - 'RSAPrivateKeySpec'
+      - 'RSAKeyGenParameterSpec'
+    file_patterns:
+      - '\.java$'
+      - '\.kt$'
+      - '\.scala$'
+    recommendation: >
+      RSA key generation is quantum-vulnerable. Consider migrating to
+      post-quantum algorithms such as ML-KEM for key encapsulation or
+      ML-DSA for digital signatures when they become available in your
+      cryptographic library.
+
+  - id: ECDSA_KEYGEN_JAVA
+    title: ECDSA/EC Key Generation in Java
+    category: code_pattern
+    algorithm: ECDSA
+    severity: high
+    confidence: 0.90
+    patterns:
+      - 'KeyPairGenerator\.getInstance\s*\(\s*["'']EC["'']\s*\)'
+      - 'KeyPairGenerator\.getInstance\s*\(\s*["'']ECDSA["'']\s*\)'
+      - 'KeyAgreement\.getInstance\s*\(\s*["'']ECDH["'']\s*\)'
+      - 'ECGenParameterSpec'
+      - 'ECPublicKeySpec'
+      - 'ECPrivateKeySpec'
+    file_patterns:
+      - '\.java$'
+      - '\.kt$'
+      - '\.scala$'
+    recommendation: >
+      Elliptic curve cryptography (ECDSA/ECDH) is quantum-vulnerable.
+      Plan migration to post-quantum alternatives like ML-DSA for signatures
+      or ML-KEM for key agreement.
+
+  - id: RSA_CRYPTO_PYTHON
+    title: RSA Usage in Python
+    category: code_pattern
+    algorithm: RSA
+    severity: high
+    confidence: 0.85
+    patterns:
+      - 'from\s+Crypto\.PublicKey\s+import\s+RSA'
+      - 'from\s+cryptography\.hazmat\.primitives\.asymmetric\s+import\s+rsa'
+      - 'RSA\.generate\s*\('
+      - 'rsa\.generate_private_key\s*\('
+      - 'PKCS1_v1_5'
+      - 'PKCS1_OAEP'
+    file_patterns:
+      - '\.py$'
+    recommendation: >
+      RSA usage in Python is quantum-vulnerable. The cryptography library
+      and PyCryptodome will need updates for post-quantum support.
+      Monitor liboqs-python for early PQ algorithm availability.
+
+  - id: EC_CRYPTO_PYTHON
+    title: Elliptic Curve Usage in Python
+    category: code_pattern
+    algorithm: ECDSA
+    severity: high
+    confidence: 0.85
+    patterns:
+      - 'from\s+cryptography\.hazmat\.primitives\.asymmetric\s+import\s+ec'
+      - 'ec\.generate_private_key\s*\('
+      - 'ec\.SECP256R1'
+      - 'ec\.SECP384R1'
+      - 'ec\.SECP521R1'
+      - 'ECDSA'
+      - 'ECDH'
+    file_patterns:
+      - '\.py$'
+    recommendation: >
+      Elliptic curve cryptography in Python is quantum-vulnerable.
+      Plan migration to post-quantum algorithms when available in
+      the cryptography library.
+
+  - id: RSA_CRYPTO_NODE
+    title: RSA Usage in Node.js/JavaScript
+    category: code_pattern
+    algorithm: RSA
+    severity: high
+    confidence: 0.85
+    patterns:
+      - 'crypto\.generateKeyPair\s*\(\s*["'']rsa["'']\s*,'
+      - 'crypto\.generateKeyPairSync\s*\(\s*["'']rsa["'']\s*,'
+      - 'crypto\.createSign\s*\(\s*["'']RSA-SHA'
+      - 'crypto\.createVerify\s*\(\s*["'']RSA-SHA'
+      - 'crypto\.publicEncrypt'
+      - 'crypto\.privateDecrypt'
+      - 'new\s+NodeRSA\s*\('
+    file_patterns:
+      - '\.js$'
+      - '\.ts$'
+      - '\.mjs$'
+      - '\.cjs$'
+    recommendation: >
+      RSA usage in Node.js is quantum-vulnerable. Monitor Node.js crypto
+      module updates for post-quantum algorithm support. Consider
+      liboqs-node for experimental PQ support.
+
+  - id: EC_CRYPTO_NODE
+    title: Elliptic Curve Usage in Node.js
+    category: code_pattern
+    algorithm: ECDSA
+    severity: high
+    confidence: 0.85
+    patterns:
+      - |-
+        crypto\.generateKeyPair\s*\(\s*["']ec["']\s*,
+      - |-
+        crypto\.createSign\s*\(\s*["']SHA\d+-.*ECDSA
+      - 'crypto\.createECDH\s*\('
+      - 'elliptic\.ec\s*\('
+      - 'secp256k1'
+    file_patterns:
+      - '\.js$'
+      - '\.ts$'
+      - '\.mjs$'
+    recommendation: >
+      Elliptic curve cryptography in Node.js is quantum-vulnerable.
+      Plan for migration to post-quantum algorithms when available.
+
+  - id: JWT_RS256
+    title: JWT with RS256 Algorithm
+    category: code_pattern
+    algorithm: RSA
+    severity: high
+    confidence: 0.85
+    patterns:
+      - '["'']RS256["'']'
+      - '["'']RS384["'']'
+      - '["'']RS512["'']'
+      - 'algorithm\s*[=:]\s*["'']RS'
+      - 'alg["'']?\s*[=:]\s*["'']RS'
+    file_patterns:
+      - '\.js$'
+      - '\.ts$'
+      - '\.py$'
+      - '\.java$'
+      - '\.go$'
+      - '\.rb$'
+      - '\.(json|yaml|yml)$'
+    recommendation: >
+      RS256/384/512 JWT signatures use RSA which is quantum-vulnerable.
+      Plan migration to post-quantum signature algorithms when JWT
+      libraries support them. Consider hybrid schemes during transition.
+
+  - id: JWT_ES256
+    title: JWT with ES256 Algorithm
+    category: code_pattern
+    algorithm: ECDSA
+    severity: high
+    confidence: 0.85
+    patterns:
+      - '["'']ES256["'']'
+      - '["'']ES384["'']'
+      - '["'']ES512["'']'
+      - 'algorithm\s*[=:]\s*["'']ES'
+      - 'alg["'']?\s*[=:]\s*["'']ES'
+    file_patterns:
+      - '\.js$'
+      - '\.ts$'
+      - '\.py$'
+      - '\.java$'
+      - '\.go$'
+      - '\.rb$'
+      - '\.(json|yaml|yml)$'
+    recommendation: >
+      ES256/384/512 JWT signatures use ECDSA which is quantum-vulnerable.
+      Plan migration to post-quantum signature algorithms when JWT
+      libraries support them.
+
+  - id: RSA_CRYPTO_GO
+    title: RSA Usage in Go
+    category: code_pattern
+    algorithm: RSA
+    severity: high
+    confidence: 0.85
+    patterns:
+      - 'rsa\.GenerateKey\s*\('
+      - 'rsa\.EncryptOAEP\s*\('
+      - 'rsa\.EncryptPKCS1v15\s*\('
+      - 'rsa\.SignPKCS1v15\s*\('
+      - 'rsa\.SignPSS\s*\('
+      - 'crypto/rsa'
+    file_patterns:
+      - '\.go$'
+    recommendation: >
+      RSA usage in Go is quantum-vulnerable. Monitor Go crypto package
+      updates for post-quantum algorithm support. Consider circl library
+      for experimental PQ implementations.
+
+  - id: ECDSA_CRYPTO_GO
+    title: ECDSA/ECDH Usage in Go
+    category: code_pattern
+    algorithm: ECDSA
+    severity: high
+    confidence: 0.85
+    patterns:
+      - 'ecdsa\.GenerateKey\s*\('
+      - 'ecdsa\.Sign\s*\('
+      - 'ecdh\.P256\s*\('
+      - 'elliptic\.P256\s*\('
+      - 'elliptic\.P384\s*\('
+      - 'crypto/ecdsa'
+      - 'crypto/elliptic'
+    file_patterns:
+      - '\.go$'
+    recommendation: >
+      ECDSA/ECDH usage in Go is quantum-vulnerable. Plan migration to
+      post-quantum algorithms. Cloudflare's circl library offers
+      experimental post-quantum implementations.

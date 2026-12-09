@@ -1,0 +1,14 @@
+# Policy for scanning this repository with itself (see .github/workflows/ci.yml).
+fail_on = "high"
+gate = "source"
+
+# The rule packs, fixtures, test certificates and sample reports contain crypto on purpose.
+exclude = [
+  "crates/qunoq-rules/*.yaml",
+  "crates/qunoq-rules/fixtures/**",
+  "crates/*/tests/fixtures/**",
+  "crates/qunoq-engine/src/testdata/**",
+  "corpus/**",
+  "docs/**",
+  "examples/**",
+]

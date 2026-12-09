@@ -1,0 +1,60 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+        if: matrix.os == 'ubuntu-latest'
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        if: matrix.os == 'ubuntu-latest'
+      - run: cargo test --workspace --locked
+
+  # Scan this repository with the scanner it builds, and publish the results to code scanning.
+  self-scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked -p qunoq-cli
+      - name: Scan
+        id: scan
+        run: |
+          set +e
+          ./target/release/qunoq ci . --sarif qunoq.sarif --markdown summary.md
+          code=$?
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+      - uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: qunoq.sarif
+          category: qunoq-self-scan
+      - name: Apply policy (qunoq.toml)
+        run: test "${{ steps.scan.outputs.code }}" = "0"
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t qunoq-scanner:ci .
+      - run: docker run --rm -v "$PWD/corpus:/src" qunoq-scanner:ci qunoq scan . --fail-on never

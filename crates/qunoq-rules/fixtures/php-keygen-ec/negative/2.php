@@ -1,0 +1,1 @@
+$x = OPENSSL_KEYTYPE_ECX;

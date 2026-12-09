@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - Unreleased
+
+First public release.
+
+- Source code scanning with 201 rules (Java, Kotlin, Python, Go, JavaScript/TypeScript, C/C++, C#, Rust, Ruby, PHP, Swift, shell), plus dependency manifests for 9 package ecosystems,
+  certificates and keys, and TLS server configuration.
+- Compiled binary analysis (ELF, Mach-O, PE): linked crypto libraries, embedded OpenSSL versions, crypto
+  symbols, Go standard-library crypto and TLS stack version, Rust crypto crates.
+- Container image scanning from `docker save` / OCI archives, including dpkg and apk OS packages.
+- `qunoq tls` and `qunoq ssh` endpoint checks, including post-quantum hybrid key exchange detection.
+- Readiness grade (A to F), terminal, JSON, SARIF 2.1.0, CycloneDX 1.6 CBOM, CSV, Markdown and HTML output.
+- `qunoq ci` and a GitHub Action with SARIF upload; GitLab CI, Jenkins, Azure Pipelines and generic examples.
+- `qunoq.toml` policy: fail threshold, excludes, and allow entries with reasons and expiry dates.
+- Opt-in upload of findings metadata (never source code) to a Qunoq account.

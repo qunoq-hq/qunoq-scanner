@@ -1,0 +1,1 @@
+key = OpenSSL::PKey::EC.generate('prime256v1')
