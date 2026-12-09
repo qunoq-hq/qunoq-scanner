@@ -12,7 +12,7 @@ replace and with what (ML-KEM, ML-DSA and the X25519MLKEM768 hybrid, per NIST FI
 It runs on your machine or in your CI runner. Your source code never leaves it.
 
 To check a public GitHub or GitLab repository without installing anything, paste it at
-[qunoq.com/explore](https://qunoq.com/explore). Those results are public, and each repository keeps its scan history.
+[qunoq.com/qunoq-open-scanner](https://qunoq.com/qunoq-open-scanner). Those results are public, and each repository keeps its scan history.
 
 ```
 $ qunoq scan .
