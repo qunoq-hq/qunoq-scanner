@@ -507,6 +507,7 @@ mod tests {
             findings: vec![],
             file_hashes: Default::default(),
             engine_version: "0.1.0".into(),
+            files_not_read: Vec::new(),
         }
     }
 

@@ -111,6 +111,10 @@ struct ScanArgs {
     /// Do not analyze compiled binaries
     #[arg(long)]
     no_binaries: bool,
+    /// Third-party audit of someone else's code: read every file (ignore files, docs and files up to 128 MB
+    /// included) and do not apply the scanned directory's own qunoq.toml. Files still not read are listed.
+    #[arg(long)]
+    audit: bool,
     /// Images: also scan operating-system folders (bin, lib, usr/lib, ...)
     #[arg(long)]
     include_system: bool,
@@ -254,8 +258,12 @@ fn scan(a: ScanArgs, ci: bool, no_color: bool, stdout_tty: bool) -> Result<ExitC
     if !a.path.exists() {
         bail!("{} does not exist", a.path.display());
     }
-    // Policy: explicit file, else qunoq.toml in the scanned directory.
+    // Policy: explicit file, else qunoq.toml in the scanned directory. An audit never lets the audited code decide
+    // what is skipped or accepted, so it only uses a policy passed explicitly.
     let policy_path = a.policy.clone().or_else(|| {
+        if a.audit {
+            return None;
+        }
         let p = if a.path.is_dir() {
             a.path.join(policy::FILE_NAME)
         } else {
@@ -283,6 +291,10 @@ fn scan(a: ScanArgs, ci: bool, no_color: bool, stdout_tty: bool) -> Result<ExitC
         ScanOptions::default()
     };
     opts.exclude.retain(|e| e != "corpus/**");
+    if a.audit {
+        opts.exclude.clear();
+        opts.audit = true;
+    }
     opts.exclude.extend(pol.exclude.iter().cloned());
     opts.exclude.extend(a.exclude.iter().cloned());
     opts.skip_binaries = a.no_binaries;

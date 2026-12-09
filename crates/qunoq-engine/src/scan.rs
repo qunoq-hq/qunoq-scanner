@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::detect::detect_in_file;
-use crate::model::{Finding, ScanOptions, ScanResult, Severity};
+use crate::model::{Finding, NotRead, ScanOptions, ScanResult, Severity};
 use crate::parse::{parse_config, parse_manifest, parse_pem};
 use crate::score::priority_of;
 use crate::treesitter;
@@ -16,26 +16,35 @@ use qunoq_rules::is_classically_broken;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// "4 MB", "128 MB", "1 KB": the size limit as people read it.
+fn size_label(bytes: usize) -> String {
+    if bytes >= 1024 * 1024 {
+        format!("{} MB", bytes / (1024 * 1024))
+    } else {
+        format!("{} KB", (bytes / 1024).max(1))
+    }
+}
+
 pub fn scan_path(root: &Path, opts: &ScanOptions) -> Result<ScanResult, EngineError> {
     let started = Utc::now();
     let mut builder = WalkBuilder::new(root);
+    // An audit reads what is committed, whatever the repository's own ignore files say.
+    let honor_ignores = !opts.audit;
     builder
         .hidden(false)
-        .git_ignore(true)
-        .git_exclude(true)
-        .ignore(true)
-        .parents(true);
+        .git_ignore(honor_ignores)
+        .git_exclude(honor_ignores)
+        .git_global(honor_ignores)
+        .ignore(honor_ignores)
+        .parents(honor_ignores);
     let mut overrides = ignore::overrides::OverrideBuilder::new(root);
-    // Git internals and prose are not code: pack files and docs only produced false findings.
-    for ex in [
-        "!.git/",
-        "!**/.git/",
-        "!*.md",
-        "!*.mdx",
-        "!*.rst",
-        "!*.adoc",
-        "!*.markdown",
-    ] {
+    // Git internals are not code. Prose is skipped in everyday scans (it only produced false findings) but read in an
+    // audit, where every file counts and findings in docs are labeled as such.
+    let mut excluded: Vec<&str> = vec!["!.git/", "!**/.git/"];
+    if !opts.audit {
+        excluded.extend(["!*.md", "!*.mdx", "!*.rst", "!*.adoc", "!*.markdown"]);
+    }
+    for ex in excluded {
         let _ = overrides.add(ex);
     }
     for ex in &opts.exclude {
@@ -45,21 +54,46 @@ pub fn scan_path(root: &Path, opts: &ScanOptions) -> Result<ScanResult, EngineEr
         builder.overrides(ov);
     }
 
-    let max = if opts.max_file_bytes == 0 {
+    let max = if opts.audit {
+        crate::model::AUDIT_MAX_FILE_BYTES
+    } else if opts.max_file_bytes == 0 {
         4 * 1024 * 1024
     } else {
         opts.max_file_bytes
     };
 
-    let entries: Vec<_> = builder
-        .build()
-        .filter_map(|e| e.ok())
+    let all: Vec<_> = builder.build().filter_map(|e| e.ok()).collect();
+    // Symbolic links are not followed (they could point outside the tree); they are listed, not silently dropped.
+    let links: Vec<NotRead> = all
+        .iter()
+        .filter(|e| e.path_is_symlink())
+        .map(|e| NotRead {
+            path: e
+                .path()
+                .strip_prefix(root)
+                .unwrap_or(e.path())
+                .to_string_lossy()
+                .replace('\\', "/"),
+            reason: "symbolic link, not followed".into(),
+        })
+        .collect();
+    let entries: Vec<_> = all
+        .into_iter()
         .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
         .collect();
     let walked = entries.len();
 
     let scanned = AtomicUsize::new(0);
     let skipped = AtomicUsize::new(0);
+    let not_read = std::sync::Mutex::new(links);
+    let note = |path: &str, reason: String| {
+        if let Ok(mut v) = not_read.lock() {
+            v.push(NotRead {
+                path: path.to_string(),
+                reason,
+            });
+        }
+    };
 
     let file_results: Vec<_> = entries
         .par_iter()
@@ -69,7 +103,10 @@ pub fn scan_path(root: &Path, opts: &ScanOptions) -> Result<ScanResult, EngineEr
                 let path = entry.path();
                 let rel = path.strip_prefix(root).unwrap_or(path);
                 let rel_s = rel.to_string_lossy().replace('\\', "/");
-                let meta = fs::metadata(path).ok()?;
+                let Ok(meta) = fs::metadata(path) else {
+                    note(&rel_s, "could not be read".into());
+                    return None;
+                };
                 let len = meta.len();
                 let package_db = crate::os_packages::is_package_db(&rel_s);
                 if len as usize > max && !(package_db && len <= 64 * 1024 * 1024) {
@@ -78,10 +115,14 @@ pub fn scan_path(root: &Path, opts: &ScanOptions) -> Result<ScanResult, EngineEr
                         || len > crate::binary::MAX_BINARY_BYTES
                         || !looks_executable(path)
                     {
+                        note(&rel_s, format!("larger than {}", size_label(max)));
                         return None;
                     }
                 }
-                let bytes = fs::read(path).ok()?;
+                let Ok(bytes) = fs::read(path) else {
+                    note(&rel_s, "could not be read".into());
+                    return None;
+                };
                 let hash = hex::encode(Sha256::digest(&bytes));
                 if let Some(prev) = opts.prior_hashes.get(&rel_s) {
                     if prev == &hash {
@@ -116,6 +157,11 @@ pub fn scan_path(root: &Path, opts: &ScanOptions) -> Result<ScanResult, EngineEr
             match std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)) {
                 Ok(r) => r,
                 Err(_) => {
+                    let rel = entry.path().strip_prefix(root).unwrap_or(entry.path());
+                    note(
+                        &rel.to_string_lossy().replace('\\', "/"),
+                        "analysis error".into(),
+                    );
                     eprintln!(
                         "qunoq: skipped {} after an internal error; please report it at {}",
                         entry.path().display(),
@@ -155,6 +201,11 @@ pub fn scan_path(root: &Path, opts: &ScanOptions) -> Result<ScanResult, EngineEr
         findings,
         file_hashes,
         engine_version: VERSION.into(),
+        files_not_read: {
+            let mut v = not_read.into_inner().unwrap_or_default();
+            v.sort_by(|a, b| a.path.cmp(&b.path));
+            v
+        },
     })
 }
 

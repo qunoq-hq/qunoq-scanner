@@ -17,3 +17,6 @@ First public release.
 - `qunoq ci` and a GitHub Action with SARIF upload; GitLab CI, Jenkins, Azure Pipelines and generic examples.
 - `qunoq.toml` policy: fail threshold, excludes, and allow entries with reasons and expiry dates.
 - Opt-in upload of findings metadata (never source code) to a Qunoq account.
+- `--audit` for scanning code you don't own: reads every file (ignored files, docs and files up to 128 MB) and does
+  not apply the scanned repository's `qunoq.toml`.
+- Reports list every file found but not read, with the reason (`files_not_read`), instead of skipping silently.

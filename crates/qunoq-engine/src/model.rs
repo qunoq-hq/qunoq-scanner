@@ -79,7 +79,14 @@ pub struct ScanOptions {
     pub jobs: usize,
     /// Skip compiled binaries (ELF, Mach-O, PE). By default they get a linked-library and symbol inventory.
     pub skip_binaries: bool,
+    /// Third-party audit: read every file in the tree. Ignore files (.gitignore, .ignore) are not honored, docs are
+    /// read, and the size limit rises to [`AUDIT_MAX_FILE_BYTES`]. For scanning someone else's repository, where the
+    /// repository must not decide what the scan sees.
+    pub audit: bool,
 }
+
+/// Size limit in audit mode: above GitHub's 100 MB per-file limit, so in practice every committed file is read.
+pub const AUDIT_MAX_FILE_BYTES: usize = 128 * 1024 * 1024;
 
 impl ScanOptions {
     pub fn for_ci() -> Self {
@@ -110,4 +117,14 @@ pub struct ScanResult {
     pub findings: Vec<Finding>,
     pub file_hashes: HashMap<String, String>,
     pub engine_version: String,
+    /// Files the walk found but did not analyze, each with the reason. Reports list them so nothing is skipped silently.
+    #[serde(default)]
+    pub files_not_read: Vec<NotRead>,
+}
+
+/// A file the scan found but did not analyze.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NotRead {
+    pub path: String,
+    pub reason: String,
 }

@@ -115,6 +115,19 @@ pub fn text_scan(r: &ScanReport, st: Style, all: bool) -> String {
         ),
     );
 
+    if !r.result.files_not_read.is_empty() {
+        line(
+            &mut o,
+            format!(
+                " {}",
+                st.dim(&format!(
+                    "{} not read; the JSON report lists each with the reason",
+                    plural(r.result.files_not_read.len(), "file", "files"),
+                ))
+            ),
+        );
+    }
+
     // The answer: grade, one sentence, and what the counts refer to.
     let list = rows(&r.result, &r.active);
     let graded: Vec<_> = list.iter().filter(|x| x.kind != PathKind::Test).collect();

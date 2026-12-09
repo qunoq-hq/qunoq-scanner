@@ -95,6 +95,7 @@ qunoq scan . --format json > qunoq.json       # full JSON report
 qunoq scan . --sarif qunoq.sarif              # SARIF 2.1.0 for GitHub code scanning and IDEs
 qunoq scan . --cbom qunoq.cdx.json            # CycloneDX 1.6 cryptographic bill of materials (CBOM)
 qunoq scan ./dist/server                      # a single binary
+qunoq scan ./their-repo --audit               # someone else's code: read every file, ignore their qunoq.toml
 docker save myapp:latest -o myapp.tar && qunoq scan myapp.tar
 qunoq tls example.com api.example.com:8443    # TLS endpoints
 qunoq tls --targets-file hosts.txt -f html -o endpoints.html
@@ -110,6 +111,14 @@ filter, the code around each one with the fix, the full crypto inventory, and a 
 To see one, download [`docs/assets/sample-report.html`](docs/assets/sample-report.html) and open it.
 
 Exit codes: `0` passed, `1` the policy failed, `2` the scan could not run.
+
+### What gets read
+
+An everyday scan follows `.gitignore` and `.ignore`, skips docs (Markdown, reStructuredText, AsciiDoc) and files over
+4 MB, and applies the repository's `qunoq.toml`. With `--audit`, meant for checking code you don't own, every file is
+read: ignored files, docs and files up to 128 MB included, and the scanned repository's own `qunoq.toml` is not
+applied, so it can't hide files or accept its own findings. Either way, the JSON report lists any file found but not
+read, with the reason (`files_not_read`), and symbolic links are listed rather than followed.
 
 ## Use it in CI
 
