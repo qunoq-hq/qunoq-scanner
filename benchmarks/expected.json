@@ -63,16 +63,17 @@
     "score": 55
   },
   "jwtk/jjwt": {
-    "findings": 34,
-    "first_party": 10,
+    "findings": 44,
+    "first_party": 20,
     "first_party_rules": {
       "ECDSA_KEYGEN_JAVA": 4,
-      "JWT_ES256": 2,
-      "JWT_RS256": 2,
-      "RSA_KEYGEN_JAVA": 2
+      "JWT_ES256": 1,
+      "JWT_RS256": 1,
+      "RSA_KEYGEN_JAVA": 2,
+      "java-signature-alg-name": 12
     },
-    "grade": "D",
-    "score": 59
+    "grade": "F",
+    "score": 39
   },
   "laravel/framework": {
     "findings": 29,
@@ -104,16 +105,18 @@
     "score": 96
   },
   "paramiko/paramiko": {
-    "findings": 34,
-    "first_party": 7,
+    "findings": 45,
+    "first_party": 14,
     "first_party_rules": {
       "EC_CRYPTO_PYTHON": 3,
+      "RSA_CRYPTO_PYTHON": 2,
       "py-eddsa-import": 1,
       "py-keygen-ec": 2,
-      "py-keygen-rsa": 1
+      "py-keygen-rsa": 1,
+      "py-x25519-kex": 5
     },
-    "grade": "C",
-    "score": 70
+    "grade": "F",
+    "score": 35
   },
   "psf/requests": {
     "findings": 15,
@@ -139,7 +142,7 @@
     "score": 100
   },
   "smallstep/certificates": {
-    "findings": 362,
+    "findings": 365,
     "first_party": 30,
     "first_party_rules": {
       "CERT_TRUST_STORE": 2,

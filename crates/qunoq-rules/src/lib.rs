@@ -53,6 +53,10 @@ pub struct RawRule {
     /// (e.g. `sodium` for a libsodium call whose name other libraries share).
     #[serde(default)]
     pub requires: Vec<String>,
+    /// File-level context: the rule does not apply to files where one of these matches
+    /// (e.g. X25519 in a file that also does ML-KEM is one half of a post-quantum hybrid).
+    #[serde(default)]
+    pub requires_absent: Vec<String>,
     /// A matching line is skipped when one of these also matches it (e.g. `usedforsecurity=False`).
     #[serde(default)]
     pub not_patterns: Vec<String>,
@@ -99,6 +103,7 @@ pub struct CompiledRule {
     pub literals: Vec<String>,
     pub file_patterns: Vec<Regex>,
     pub requires: Vec<Regex>,
+    pub requires_absent: Vec<Regex>,
     pub not_patterns: Vec<Regex>,
     pub recommendation: String,
     pub extract_key_info: bool,
@@ -134,9 +139,10 @@ impl CompiledRule {
         }
     }
 
-    /// Does the file give the context this rule needs (see `requires`)?
+    /// Does the file give the context this rule needs (see `requires` and `requires_absent`)?
     pub fn context_ok(&self, text: &str) -> bool {
-        self.requires.is_empty() || self.requires.iter().any(|re| re.is_match(text))
+        (self.requires.is_empty() || self.requires.iter().any(|re| re.is_match(text)))
+            && !self.requires_absent.iter().any(|re| re.is_match(text))
     }
 
     /// Is this matching line excluded by a `not_patterns` entry?
@@ -177,6 +183,7 @@ fn compile(raw: RawRule) -> Result<CompiledRule, RuleError> {
     };
     let file_patterns = regexes(&raw.file_patterns)?;
     let requires = regexes(&raw.requires)?;
+    let requires_absent = regexes(&raw.requires_absent)?;
     let not_patterns = regexes(&raw.not_patterns)?;
     // Every rule gets a sound literal gate when one exists; legacy rules without one fall back to the
     // global prefilter in the engine.
@@ -208,6 +215,7 @@ fn compile(raw: RawRule) -> Result<CompiledRule, RuleError> {
         literals,
         file_patterns,
         requires,
+        requires_absent,
         not_patterns,
         recommendation,
         extract_key_info: raw.extract_key_info,

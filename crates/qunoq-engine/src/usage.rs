@@ -39,7 +39,7 @@ pub fn is_weak_hash(algorithm: &str) -> bool {
 
 /// The developer said so: Python's `usedforsecurity=False`, OpenSSL/Go/Java "non-security" flags and the like.
 static EXPLICIT_NON_SECURITY: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r"(?i)usedforsecurity\s*=\s*False|EVP_MD_CTX_FLAG_NON_FIPS_ALLOW|\bnosec\b|non[-_ ]?security|not (?:used )?for security").unwrap()
+    Regex::new(r"(?i)usedforsecurity\s*=\s*False|EVP_MD_CTX_FLAG_NON_FIPS_ALLOW|\bnosec\b|non[-_ ]?security|not (?:used )?for (?:cryptographic(?:al)? )?security|not (?:a )?(?:cryptographic|security)(?:ally)? (?:use|purpose)").unwrap()
 });
 
 /// Patterns that settle it even when security words share the line:
@@ -170,6 +170,17 @@ mod tests {
             one(
                 "src/requests/auth.py",
                 "return hashlib.md5(x, usedforsecurity=False).hexdigest() # <-"
+            ),
+            HashUse::NonSecurity
+        );
+        assert_eq!(
+            classify(
+                "authority/provisioner/collection.go",
+                &[
+                    "//nolint:gosec // not used for cryptographic security",
+                    "sum := sha1.Sum([]byte(p.GetID()))"
+                ],
+                1
             ),
             HashUse::NonSecurity
         );

@@ -893,6 +893,7 @@ rules:
     languages: ["go"]
     patterns:
       - "(?<alg>md5|sha1)\\.New\\(\\)"
+      - "(?<alg>md5|sha1)\\.Sum\\("
     file_patterns:
       - "\\.go$"
     refs:
@@ -1195,6 +1196,31 @@ rules:
     languages: ["java", "kotlin"]
     patterns:
       - "Signature\\.getInstance\\(['\"](?<alg>\\w*with(?:RSA|ECDSA|DSA))['\"]\\)"
+    file_patterns:
+      - "\\.java$"
+      - "\\.(kt|kts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: java-signature-alg-name
+    title: "Signature algorithm name (java-kotlin)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.80
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: signing
+    algorithm_group: alg
+    remediation_id: classical-signature-to-mldsa
+    languages: ["java", "kotlin"]
+    patterns:
+      # JCA names held in constants or built at runtime ("SHA" + bits + "withRSA").
+      - "\"(?<alg>\\w{0,12}with(?:RSA|ECDSA|DSA))(?:/PSS|andMGF1)?\""
+      - "\"(?<alg>RSASSA-PSS)\""
+    not_patterns:
+      - "Signature\\.getInstance\\(\""
     file_patterns:
       - "\\.java$"
       - "\\.(kt|kts)$"
@@ -2379,6 +2405,53 @@ rules:
       - "\\.py$"
     refs:
       - "https://csrc.nist.gov/pubs/fips/186-5/final"
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: py-x25519-kex
+    title: "X25519/X448 key exchange (python)"
+    category: code_pattern
+    algorithm: "X25519"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: kex
+    usage: key-exchange
+    algorithm_group: alg
+    remediation_id: classical-kex-to-mlkem
+    languages: ["python"]
+    patterns:
+      - "\\b(?<alg>X25519|X448)(?:PrivateKey\\.(?:generate|from_private_bytes)|PublicKey\\.from_public_bytes)\\("
+      - "from\\s+cryptography\\.hazmat\\.primitives\\.asymmetric\\.(?<alg>x25519|x448)\\s+import\\b"
+      - "from\\s+cryptography\\.hazmat\\.primitives\\.asymmetric\\s+import\\s+[\\w\\s,(]*\\b(?<alg>x25519|x448)\\b"
+      # One half of an ML-KEM hybrid (e.g. mlkem768x25519) is not a quantum risk: py-pqc-cryptography reports the file.
+    requires_absent:
+      - "\\bmlkem\\.|\\bMLKEM\\d+(?:Private|Public)Key\\b|asymmetric\\s+import\\s+[\\w\\s,(]*\\bmlkem\\b"
+    file_patterns:
+      - "\\.py$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: py-pqc-cryptography
+    title: "ML-KEM / ML-DSA in cryptography (python)"
+    category: code_pattern
+    algorithm: "ML-KEM"
+    severity: info
+    confidence: 0.90
+    posture: PQC
+    source_status: pqc
+    primitive: other
+    usage: other
+    remediation_id: pqc-usage-informational
+    languages: ["python"]
+    patterns:
+      - "\\bML(?:KEM|DSA)\\d+(?:PrivateKey|PublicKey)\\.(?:generate|from_seed_bytes|from_public_bytes)\\("
+      - "from\\s+cryptography\\.hazmat\\.primitives\\.asymmetric\\.(?:mlkem|mldsa)\\s+import\\b"
+      - "from\\s+cryptography\\.hazmat\\.primitives\\.asymmetric\\s+import\\s+[\\w\\s,(]*\\b(?:mlkem|mldsa)\\b"
+    file_patterns:
+      - "\\.py$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
       - "https://csrc.nist.gov/pubs/fips/204/final"
 
   - id: py-keygen-rsa

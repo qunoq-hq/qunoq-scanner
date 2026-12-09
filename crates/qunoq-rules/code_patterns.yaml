@@ -55,7 +55,9 @@ rules:
     confidence: 0.85
     patterns:
       - 'from\s+Crypto\.PublicKey\s+import\s+RSA'
-      - 'from\s+cryptography\.hazmat\.primitives\.asymmetric\s+import\s+rsa'
+      - 'from\s+cryptography\.hazmat\.primitives\.asymmetric\s+import\s+(?:[\w, ]*\b)?rsa\b'
+      - 'from\s+cryptography\.hazmat\.primitives\.asymmetric\.rsa\s+import\b'
+      - '\brsa\.(?:RSAPublicNumbers|RSAPrivateNumbers|RSAPublicKey|RSAPrivateKey)\b'
       - 'RSA\.generate\s*\('
       - 'rsa\.generate_private_key\s*\('
       - 'PKCS1_v1_5'

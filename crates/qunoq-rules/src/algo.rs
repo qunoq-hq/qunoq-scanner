@@ -176,6 +176,7 @@ pub fn normalize_algorithm(raw: &str) -> Option<String> {
         "ed25519" | "ssh-ed25519" => return Some("Ed25519".into()),
         "ed448" => return Some("Ed448".into()),
         "x25519" => return Some("X25519".into()),
+        "x448" => return Some("X448".into()),
         "ssh-rsa" => return Some("RSA".into()),
         "ecdsa-sha2-nistp256" => return Some(curve_name("256")),
         "ecdsa-sha2-nistp384" => return Some(curve_name("384")),

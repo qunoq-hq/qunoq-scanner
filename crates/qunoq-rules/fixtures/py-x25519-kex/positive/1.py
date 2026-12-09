@@ -1,0 +1,3 @@
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
+
+key = X25519PrivateKey.generate()
