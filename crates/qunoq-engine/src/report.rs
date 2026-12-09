@@ -48,6 +48,8 @@ fn test_re() -> &'static Regex {
             r"(^|/)(tests?|__tests__|spec|specs|e2e|it|fixtures?|testdata|test[-_]?data|testing|testutils?|",
             r"test[-_]?(ca|certs?|keys?|vectors?|utils?|support|resources|helpers?|files|assets)|",
             r"mocks?|__mocks__|stubs?|benches|benchmarks?|bogo|examples?|samples?|demos?|docs?|documentation)/",
+            // certbot_integration_tests/, certbot-compatibility-test/, nginx-roundtrip-testdata/
+            r"|(^|/)[^/]*[a-z0-9][-_](tests?|testdata|test[-_]data|fixtures)/",
             // a_test.go, a.test.ts, a.spec.js, a.tests.js, test_a.py, conftest.py
             r"|[._-](test|tests|spec|specs)\.[a-z]+$|(^|/)test_[^/]*\.py$|(^|/)conftest\.py$",
         ))
@@ -438,6 +440,9 @@ mod tests {
             "pkg/testutil/certs.go",
             "internal/mocks/signer.go",
             "docs/guide/example.py",
+            "certbot-ci/src/certbot_integration_tests/assets/key.pem",
+            "certbot-compatibility-test/nginx/a.conf",
+            "nginx/nginx-roundtrip-testdata/ssl.conf",
         ] {
             assert_eq!(path_kind(p), PathKind::Test, "{p}");
         }
@@ -446,6 +451,8 @@ mod tests {
             "src/contest.py",
             "src/attestation.go",
             "src/testimonial.rb",
+            "src/latest/keys.go",
+            "src/protest_api.py",
         ] {
             assert_eq!(path_kind(p), PathKind::Source, "{p}");
         }

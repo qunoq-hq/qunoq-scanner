@@ -36,6 +36,7 @@ rules:
       - 'KeyPairGenerator\.getInstance\s*\(\s*["'']ECDSA["'']\s*\)'
       - 'KeyAgreement\.getInstance\s*\(\s*["'']ECDH["'']\s*\)'
       - 'ECGenParameterSpec'
+      - '\bECParameterSpec\b'
       - 'ECPublicKeySpec'
       - 'ECPrivateKeySpec'
     file_patterns:
@@ -80,7 +81,8 @@ rules:
       - 'from\s+cryptography\.hazmat\.primitives\.asymmetric\s+import\s+(?:[\w, ]*\b)?ec\b'
       - '\bec\.(?:generate_private_key|derive_private_key|ECDSA|ECDH|EllipticCurvePublicKey|EllipticCurvePrivateKey)\b'
       - '\bec\.(?:SECP\d+[RK]1|BrainpoolP\d+R1)\s*\('
-      - 'from\s+ecdsa\s+import|\becdsa\.(?:SigningKey|VerifyingKey)\b'
+      - 'from\s+ecdsa(?:\.\w+)*\s+import|^\s*import\s+ecdsa\b|\becdsa\.(?:SigningKey|VerifyingKey)\b'
+      - 'from\s+cryptography\.hazmat\.primitives\.asymmetric\.ec\s+import\b'
     file_patterns:
       - '\.py$'
     recommendation: >
@@ -196,7 +198,7 @@ rules:
       - 'rsa\.EncryptPKCS1v15\s*\('
       - 'rsa\.SignPKCS1v15\s*\('
       - 'rsa\.SignPSS\s*\('
-      - 'crypto/rsa'
+      - '"crypto/rsa"'
     file_patterns:
       - '\.go$'
     recommendation: >
@@ -213,11 +215,10 @@ rules:
     patterns:
       - 'ecdsa\.GenerateKey\s*\('
       - 'ecdsa\.Sign\s*\('
-      - 'ecdh\.P256\s*\('
       - 'elliptic\.P256\s*\('
       - 'elliptic\.P384\s*\('
-      - 'crypto/ecdsa'
-      - 'crypto/elliptic'
+      - '"crypto/ecdsa"'
+      - '"crypto/elliptic"'
     file_patterns:
       - '\.go$'
     recommendation: >

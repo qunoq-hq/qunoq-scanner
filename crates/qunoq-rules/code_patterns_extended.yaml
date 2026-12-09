@@ -673,6 +673,7 @@ rules:
     remediation_id: classical-signature-to-mldsa
     languages: ["go"]
     patterns:
+      - "\"crypto/dsa\""
       - "dsa\\.GenerateParameters\\("
     file_patterns:
       - "\\.go$"
@@ -689,10 +690,12 @@ rules:
     source_status: vulnerable
     primitive: kex
     usage: key-exchange
+    algorithm_group: alg
     remediation_id: classical-kex-to-mlkem
     languages: ["go"]
     patterns:
-      - "(?:ecdh\\.P256|ecdh\\.P384|ecdh\\.P521|ecdh\\.X25519)\\(\\)"
+      - "ecdh\\.(?<alg>X25519)\\(\\)"
+      - "ecdh\\.(?:P256|P384|P521)\\(\\)"
     file_patterns:
       - "\\.go$"
     refs:
@@ -853,6 +856,7 @@ rules:
     languages: ["go"]
     patterns:
       - "(?:\"crypto/mlkem\"|circl/(?:kem|sign|kyber|dilithium))"
+      - "\\bhpke\\.MLKEM\\d+(?:X25519|P256|P384)?\\(|\\bmlkem\\.(?:GenerateKey|NewEncapsulationKey|NewDecapsulationKey)(?:768|1024)\\("
     file_patterns:
       - "\\.go$"
     refs:
@@ -899,6 +903,32 @@ rules:
     refs:
       - "https://csrc.nist.gov/pubs/fips/180/4/final"
 
+  - id: go-x509-sigalg
+    title: "X509 signature algorithm (go)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: signing
+    algorithm_group: alg
+    remediation_id: classical-signature-to-mldsa
+    languages: ["go"]
+    patterns:
+      - "x509\\.SHA\\d+With(?<alg>RSA)(?:PSS)?\\b"
+      - "x509\\.(?<alg>ECDSA)WithSHA(?:256|384|512)\\b"
+      - "x509\\.Pure(?<alg>Ed25519)\\b"
+    not_patterns:
+      - "[=!]=\\s*x509\\.|x509\\.\\w+\\s*[=!]="
+      - "^\\s*(?:x509\\.\\w+\\s*[,:]\\s*)+(?:true|false)?,?\\s*$"
+      - "^\\s*case\\b"
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
   - id: go-x509-weak-sigalg
     title: "X509 weak sigalg (go)"
     category: code_pattern
@@ -914,6 +944,9 @@ rules:
     languages: ["go"]
     patterns:
       - "x509\\.(?<alg>MD5WithRSA|SHA1WithRSA|DSAWithSHA1)\\b"
+    # `case x509.SHA1WithRSA:` classifies a certificate (cfssl rates them); returning or setting it signs.
+    not_patterns:
+      - "^\\s*case\\b"
     file_patterns:
       - "\\.go$"
     refs:
@@ -1226,6 +1259,165 @@ rules:
       - "\\.(kt|kts)$"
     refs:
       - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: py-rsa-package
+    title: "RSA via the rsa package (python)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: other
+    key_size_group: size
+    remediation_id: classical-signature-to-mldsa
+    languages: ["python"]
+    patterns:
+      - "^\\s*import\\s+rsa\\b"
+      - "^\\s*from\\s+rsa(?:\\.\\w+)*\\s+import\\b"
+      - "\\brsa\\.newkeys\\((?<size>\\d+)?"
+    file_patterns:
+      - "\\.py$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: py-pyca-weak-hash
+    title: "MD5 / SHA-1 in cryptography (python)"
+    category: code_pattern
+    algorithm: "MD5"
+    severity: medium
+    confidence: 0.85
+    posture: Investigate
+    source_status: weak
+    primitive: hash
+    usage: hashing
+    algorithm_group: alg
+    # OAEP and MGF1 with SHA-1 are sound (no collision resistance needed).
+    not_patterns:
+      - "OAEP|MGF1"
+    remediation_id: weak-hash-to-sha256
+    languages: ["python"]
+    patterns:
+      - "\\bhashes\\.(?<alg>MD5|SHA1)\\(\\)"
+    file_patterns:
+      - "\\.py$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: go-x25519
+    title: "X25519 key exchange (go)"
+    category: code_pattern
+    algorithm: "X25519"
+    severity: high
+    confidence: 0.90
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: kex
+    usage: key-exchange
+    # Half of an ML-KEM hybrid is not a quantum risk; go-pqc-usage reports the file.
+    requires_absent:
+      - "\\bmlkem\\.(?:GenerateKey|NewEncapsulationKey|NewDecapsulationKey)(?:768|1024)\\(|MLKEM768X25519|X25519MLKEM768"
+    remediation_id: classical-kex-to-mlkem
+    languages: ["go"]
+    patterns:
+      - "\"golang\\.org/x/crypto/(?:curve25519|nacl/box)\""
+      - "\\bcurve25519\\.(?:X25519|ScalarMult|ScalarBaseMult)\\("
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
+  - id: java-pk-alg-name
+    title: "Public-key algorithm name (java-kotlin)"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.80
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: other
+    usage: other
+    algorithm_group: alg
+    remediation_id: classical-pke-to-mlkem
+    languages: ["java", "kotlin"]
+    patterns:
+      - "\"(?<alg>RSA|EC|DSA|DH|DiffieHellman|Ed25519|Ed448|EdDSA|X25519|X448|XDH)(?:/[\\w-]+/[\\w-]+)?\""
+    file_patterns:
+      - "\\.java$"
+      - "\\.(kt|kts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: java-weak-alg-name
+    title: "Broken algorithm name (java-kotlin)"
+    category: code_pattern
+    algorithm: "MD5"
+    severity: medium
+    confidence: 0.80
+    posture: Investigate
+    source_status: weak
+    primitive: other
+    usage: other
+    algorithm_group: alg
+    remediation_id: weak-hash-to-sha256
+    languages: ["java", "kotlin"]
+    patterns:
+      - "\"(?<alg>MD5|SHA-?1|DESede|DES|TripleDES|RC4|ARCFOUR)(?:/[\\w-]+/[\\w-]+)?\""
+    file_patterns:
+      - "\\.java$"
+      - "\\.(kt|kts)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: xml-sig-pk
+    title: "XML Signature / Encryption public-key algorithm"
+    category: code_pattern
+    algorithm: "RSA"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: signing
+    algorithm_group: alg
+    remediation_id: classical-signature-to-mldsa
+    languages: ["java", "kotlin", "csharp", "python", "go", "javascript", "typescript", "ruby", "php", "xml"]
+    patterns:
+      - "(?i)\\w*(?:Spec(?:11)?NS|SpecNS\\w*|NS_(?:DSIG|XMLENC|XENC)\\w*|NS_DSIG_MORE\\w*|_NS)\\s*\\+\\s*\"(?:sha\\d+-)?(?<alg>rsa|ecdsa|dsa|eddsa|x25519|x448|ecdh|dh)\\b"
+      - "(?i)xml(?:dsig|enc)(?:-more|11)?#(?:sha\\d+-)?(?<alg>rsa|ecdsa|dsa|eddsa|x25519|x448|ecdh|dh)\\b"
+      - "\\b(?:SignatureMethod|SignatureConstants|XMLSignature|DOMSignatureMethod|XMLCipher|EncryptionConstants|EncryptionMethod)\\.(?:ALGO_ID_(?:SIGNATURE|KEYAGREEMENT|KEYTRANSPORT)_)?(?:NOT_RECOMMENDED_)?(?<alg>RSA|ECDSA|DSA|ED25519|ED448|EDDSA|ECDH|DH|X25519|X448)(?:_|\\b)"
+    file_patterns:
+      - "\\.(java|kt|kts|scala|groovy|cs|vb|py|go|js|mjs|cjs|ts|rb|php|xml|xsd|wsdl|config)$"
+    refs:
+      - "https://www.w3.org/TR/xmldsig-core1/"
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: xml-sig-weak
+    title: "XML Signature / Encryption broken algorithm"
+    category: code_pattern
+    algorithm: "SHA-1"
+    severity: medium
+    confidence: 0.85
+    posture: Investigate
+    source_status: weak
+    primitive: hash
+    usage: signing
+    algorithm_group: alg
+    remediation_id: weak-hash-to-sha256
+    languages: ["java", "kotlin", "csharp", "python", "go", "javascript", "typescript", "ruby", "php", "xml"]
+    patterns:
+      - "(?i)\\w*(?:Spec(?:11)?NS|SpecNS\\w*|NS_(?:DSIG|XMLENC|XENC)\\w*|NS_DSIG_MORE\\w*|_NS)\\s*\\+\\s*\"(?:(?:rsa|dsa|ecdsa)-)?(?<alg>md5|sha1)\""
+      - "(?i)\\w*(?:Spec(?:11)?NS|SpecNS\\w*|NS_(?:DSIG|XMLENC|XENC)\\w*|NS_DSIG_MORE\\w*|_NS)\\s*\\+\\s*\"(?:kw-)?(?<alg>tripledes)\\b"
+      - "(?i)xml(?:dsig|enc)(?:-more|11)?#(?:(?:rsa|dsa|ecdsa)-)?(?<alg>md5|sha1)\\b"
+      - "(?i)xml(?:dsig|enc)(?:-more|11)?#(?:kw-)?(?<alg>tripledes)\\b"
+      - "\\b(?:SignatureMethod|SignatureConstants|XMLSignature|DigestMethod|MessageDigestAlgorithm|XMLCipher|EncryptionConstants|EncryptionMethod|DOMSignatureMethod|DOMDigestMethod)\\.(?:ALGO_ID_(?:SIGNATURE|DIGEST|BLOCKCIPHER|KEYWRAP)_)?(?:NOT_RECOMMENDED_)?(?:RSA_|DSA_|ECDSA_)?(?<alg>MD5|SHA1|TRIPLEDES)\\b"
+    file_patterns:
+      - "\\.(java|kt|kts|scala|groovy|cs|vb|py|go|js|mjs|cjs|ts|rb|php|xml|xsd|wsdl|config)$"
+    refs:
+      - "https://www.w3.org/TR/xmldsig-core1/"
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
 
   - id: java-tls-old-protocol
     title: "Tls old protocol (java-kotlin)"
@@ -2240,6 +2432,9 @@ rules:
     languages: ["python"]
     patterns:
       - "dsa\\.generate_private_key\\("
+      - "from\\s+cryptography\\.hazmat\\.primitives\\.asymmetric\\.dsa\\s+import\\b"
+      - "from\\s+cryptography\\.hazmat\\.primitives\\.asymmetric\\s+import\\s+[\\w\\s,(]*\\bdsa\\b"
+      - "from\\s+Crypto(?:dome)?\\.PublicKey\\s+import\\s+[\\w\\s,(]*\\bDSA\\b"
     file_patterns:
       - "\\.py$"
     refs:
@@ -2259,7 +2454,7 @@ rules:
     remediation_id: classical-signature-to-mldsa
     languages: ["python"]
     patterns:
-      - "algorithm=['\"](?<alg>RS256|RS384|RS512|PS256|PS384|PS512|ES256|ES384|ES512)['\"]"
+      - "algorithm\\s*=\\s*['\"](?<alg>RS256|RS384|RS512|PS256|PS384|PS512|ES256|ES384|ES512|EdDSA)['\"]"
     file_patterns:
       - "\\.py$"
     refs:
@@ -2377,6 +2572,7 @@ rules:
     remediation_id: classical-signature-to-mldsa
     languages: ["python"]
     patterns:
+      - "^\\s*(?:import|from)\\s+nacl\\.signing\\b"
       - "from\\s+cryptography\\.hazmat\\.primitives\\.asymmetric\\.(?<alg>ed25519|ed448)\\s+import\\b"
       - "from\\s+cryptography\\.hazmat\\.primitives\\.asymmetric\\s+import\\s+[\\w\\s,(]*\\b(?<alg>ed25519|ed448)\\b"
       - "import\\s+cryptography\\.hazmat\\.primitives\\.asymmetric\\.(?<alg>ed25519|ed448)\\b"
@@ -2421,12 +2617,13 @@ rules:
     remediation_id: classical-kex-to-mlkem
     languages: ["python"]
     patterns:
+      - "^\\s*(?:import|from)\\s+nacl\\.public\\b"
       - "\\b(?<alg>X25519|X448)(?:PrivateKey\\.(?:generate|from_private_bytes)|PublicKey\\.from_public_bytes)\\("
       - "from\\s+cryptography\\.hazmat\\.primitives\\.asymmetric\\.(?<alg>x25519|x448)\\s+import\\b"
       - "from\\s+cryptography\\.hazmat\\.primitives\\.asymmetric\\s+import\\s+[\\w\\s,(]*\\b(?<alg>x25519|x448)\\b"
       # One half of an ML-KEM hybrid (e.g. mlkem768x25519) is not a quantum risk: py-pqc-cryptography reports the file.
     requires_absent:
-      - "\\bmlkem\\.|\\bMLKEM\\d+(?:Private|Public)Key\\b|asymmetric\\s+import\\s+[\\w\\s,(]*\\bmlkem\\b"
+      - "\\bMLKEM\\d+PrivateKey\\.(?:generate|from_seed_bytes)\\(|\\.(?:encapsulate|decapsulate)\\("
     file_patterns:
       - "\\.py$"
     refs:

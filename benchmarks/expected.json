@@ -6,6 +6,43 @@
     "grade": "A",
     "score": 100
   },
+  "FiloSottile/age": {
+    "findings": 39,
+    "first_party": 21,
+    "first_party_rules": {
+      "RSA_CRYPTO_GO": 3,
+      "go-eddsa-import": 2,
+      "go-keygen-ecdh": 4,
+      "go-x25519": 12
+    },
+    "grade": "F",
+    "score": 14
+  },
+  "apache/santuario-xml-security-java": {
+    "findings": 2336,
+    "first_party": 494,
+    "first_party_rules": {
+      "ECDSA_KEYGEN_JAVA": 6,
+      "RSA_KEYGEN_JAVA": 3,
+      "java-pk-alg-name": 68,
+      "java-signature-alg-name": 47,
+      "java-weak-alg-name": 19,
+      "java-weak-hash": 1,
+      "xml-sig-pk": 278,
+      "xml-sig-weak": 72
+    },
+    "grade": "F",
+    "score": 0
+  },
+  "auth0/java-jwt": {
+    "findings": 283,
+    "first_party": 9,
+    "first_party_rules": {
+      "java-signature-alg-name": 9
+    },
+    "grade": "C",
+    "score": 69
+  },
   "auth0/node-jsonwebtoken": {
     "findings": 57,
     "first_party": 6,
@@ -15,6 +52,47 @@
     },
     "grade": "B",
     "score": 78
+  },
+  "certbot/certbot": {
+    "findings": 152,
+    "first_party": 35,
+    "first_party_rules": {
+      "EC_CRYPTO_PYTHON": 4,
+      "RSA_CRYPTO_PYTHON": 5,
+      "TLS_CONFIG": 4,
+      "TLS_ECDHE_CIPHER": 6,
+      "TLS_RSA_CIPHER": 6,
+      "py-dsa-keygen": 2,
+      "py-eddsa-import": 3,
+      "py-keygen-ec": 1,
+      "py-keygen-rsa": 1,
+      "py-pyca-weak-hash": 1,
+      "py-x25519-kex": 2
+    },
+    "grade": "F",
+    "score": 6
+  },
+  "cloudflare/cfssl": {
+    "findings": 527,
+    "first_party": 120,
+    "first_party_rules": {
+      "CERT_PEM_FILE": 14,
+      "CERT_TRUST_STORE": 1,
+      "ECDSA_CRYPTO_GO": 17,
+      "RSA_CRYPTO_GO": 16,
+      "go-cipher-3des": 1,
+      "go-cipher-rc4": 1,
+      "go-eddsa-import": 11,
+      "go-eddsa-sign-verify": 3,
+      "go-keygen-ecdsa": 7,
+      "go-keygen-ed25519": 1,
+      "go-keygen-rsa": 3,
+      "go-weak-hash": 17,
+      "go-x509-sigalg": 25,
+      "go-x509-weak-sigalg": 3
+    },
+    "grade": "F",
+    "score": 0
   },
   "django/django": {
     "findings": 5,
@@ -48,6 +126,22 @@
     "grade": "A",
     "score": 100
   },
+  "go-jose/go-jose": {
+    "findings": 109,
+    "first_party": 36,
+    "first_party_rules": {
+      "ECDSA_CRYPTO_GO": 9,
+      "RSA_CRYPTO_GO": 8,
+      "go-eddsa-import": 6,
+      "go-eddsa-sign-verify": 2,
+      "go-keygen-ecdsa": 5,
+      "go-keygen-ed25519": 1,
+      "go-keygen-rsa": 2,
+      "go-weak-hash": 3
+    },
+    "grade": "F",
+    "score": 13
+  },
   "golang-jwt/jwt": {
     "findings": 28,
     "first_party": 10,
@@ -62,18 +156,34 @@
     "grade": "D",
     "score": 55
   },
-  "jwtk/jjwt": {
-    "findings": 44,
-    "first_party": 20,
+  "jpadilla/pyjwt": {
+    "findings": 53,
+    "first_party": 16,
     "first_party_rules": {
-      "ECDSA_KEYGEN_JAVA": 4,
+      "EC_CRYPTO_PYTHON": 2,
+      "JWT_ES256": 1,
+      "JWT_RS256": 1,
+      "RSA_CRYPTO_PYTHON": 1,
+      "py-eddsa-import": 2,
+      "py-eddsa-key": 4,
+      "py-jwt-asymmetric": 5
+    },
+    "grade": "D",
+    "score": 48
+  },
+  "jwtk/jjwt": {
+    "findings": 74,
+    "first_party": 50,
+    "first_party_rules": {
+      "ECDSA_KEYGEN_JAVA": 6,
       "JWT_ES256": 1,
       "JWT_RS256": 1,
       "RSA_KEYGEN_JAVA": 2,
+      "java-pk-alg-name": 28,
       "java-signature-alg-name": 12
     },
     "grade": "F",
-    "score": 39
+    "score": 2
   },
   "laravel/framework": {
     "findings": 29,
@@ -85,6 +195,18 @@
     },
     "grade": "B",
     "score": 82
+  },
+  "mpdavis/python-jose": {
+    "findings": 22,
+    "first_party": 8,
+    "first_party_rules": {
+      "DEP_FLAGGED": 1,
+      "EC_CRYPTO_PYTHON": 3,
+      "RSA_CRYPTO_PYTHON": 1,
+      "py-rsa-package": 3
+    },
+    "grade": "C",
+    "score": 64
   },
   "open-quantum-safe/liboqs": {
     "findings": 3,
@@ -105,18 +227,18 @@
     "score": 96
   },
   "paramiko/paramiko": {
-    "findings": 45,
-    "first_party": 14,
+    "findings": 47,
+    "first_party": 15,
     "first_party_rules": {
       "EC_CRYPTO_PYTHON": 3,
       "RSA_CRYPTO_PYTHON": 2,
-      "py-eddsa-import": 1,
+      "py-eddsa-import": 2,
       "py-keygen-ec": 2,
       "py-keygen-rsa": 1,
       "py-x25519-kex": 5
     },
     "grade": "F",
-    "score": 35
+    "score": 34
   },
   "psf/requests": {
     "findings": 15,
@@ -141,9 +263,21 @@
     "grade": "A",
     "score": 100
   },
+  "sigstore/sigstore-python": {
+    "findings": 71,
+    "first_party": 16,
+    "first_party_rules": {
+      "EC_CRYPTO_PYTHON": 7,
+      "RSA_CRYPTO_PYTHON": 4,
+      "py-eddsa-import": 3,
+      "py-keygen-ec": 2
+    },
+    "grade": "D",
+    "score": 41
+  },
   "smallstep/certificates": {
-    "findings": 365,
-    "first_party": 30,
+    "findings": 400,
+    "first_party": 33,
     "first_party_rules": {
       "CERT_TRUST_STORE": 2,
       "ECDSA_CRYPTO_GO": 7,
@@ -151,10 +285,12 @@
       "RSA_CRYPTO_GO": 12,
       "go-eddsa-import": 5,
       "go-eddsa-sign-verify": 1,
-      "go-keygen-ecdsa": 1
+      "go-keygen-dsa": 1,
+      "go-keygen-ecdsa": 1,
+      "go-x509-sigalg": 2
     },
     "grade": "F",
-    "score": 15
+    "score": 13
   },
   "spring-projects/spring-petclinic": {
     "findings": 0,
@@ -162,5 +298,21 @@
     "first_party_rules": {},
     "grade": "A",
     "score": 100
+  },
+  "spring-projects/spring-security": {
+    "findings": 100,
+    "first_party": 24,
+    "first_party_rules": {
+      "JWT_ES256": 1,
+      "JWT_RS256": 1,
+      "RSA_KEYGEN_JAVA": 2,
+      "java-keygen-rsa": 1,
+      "java-pk-alg-name": 5,
+      "java-weak-alg-name": 2,
+      "java-weak-hash": 3,
+      "xml-sig-pk": 9
+    },
+    "grade": "F",
+    "score": 23
   }
 }
