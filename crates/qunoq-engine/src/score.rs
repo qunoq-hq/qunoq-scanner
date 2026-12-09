@@ -58,8 +58,10 @@ const TIER_HIGH: u8 = 65;
 const TIER_MEDIUM: u8 = 45;
 
 pub fn exposure_kind(usage: &str, family: &str, weak: bool) -> Option<&'static str> {
-    if matches!(usage, "Key exchange" | "VPN" | "SSH")
+    if matches!(usage, "Key exchange" | "VPN" | "SSH" | "Encryption or signing")
         || (usage == "Data encryption" && !weak)
+        // An RSA or (EC)DH key pair can protect data in transit, so its generation carries the same exposure.
+        || (usage == "Key generation" && matches!(family, "RSA" | "ECDH" | "DH"))
         || (usage == "Library" && family != "SHA-1")
     {
         return Some("hndl");

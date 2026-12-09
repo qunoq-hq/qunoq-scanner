@@ -82,146 +82,180 @@ fn clip(s: &str, n: usize) -> String {
 pub fn text_scan(r: &ScanReport, st: Style, all: bool) -> String {
     let s = &r.summary;
     let mut o = String::new();
-    let _ = writeln!(o);
-    let _ = writeln!(
-        o,
-        " {}  {}",
-        st.bold(&format!("qunoq {VERSION}")),
-        st.dim("post-quantum readiness scan")
+    let line = |o: &mut String, text: String| {
+        let _ = writeln!(o, "{text}");
+    };
+
+    // Header: what was scanned, in one line.
+    line(&mut o, String::new());
+    line(
+        &mut o,
+        format!(
+            " {} {}",
+            st.bold("qunoq"),
+            st.dim(&format!("{VERSION} · post-quantum readiness"))
+        ),
     );
-    let _ = writeln!(o);
     let target = match &r.image {
         Some(tag) => format!("{} ({tag})", r.target),
         None => r.target.clone(),
     };
-    let _ = writeln!(
-        o,
-        " {}  {} {}",
-        st.dim("Target "),
-        target,
-        st.dim(&format!("({})", r.kind))
-    );
-    let _ = writeln!(
-        o,
-        " {}  {} in {:.1}s, {} found",
-        st.dim("Scanned"),
-        plural(r.result.files_scanned, "file", "files"),
-        r.elapsed.as_secs_f64(),
-        plural(r.result.assets.len(), "crypto asset", "crypto assets"),
-    );
-    let _ = writeln!(o);
-    let _ = writeln!(
-        o,
-        " {}  {} {}",
-        st.grade(&s.grade),
-        st.bold(&format!("{}/100", s.score)),
-        st.dim("quantum readiness")
-    );
-    let c = &s.counts;
-    let mut parts = Vec::new();
-    if c.critical > 0 {
-        parts.push(st.bold(&format!("{} critical", c.critical)));
-    }
-    parts.push(format!("{} high", c.high));
-    parts.push(format!("{} medium", c.medium));
-    parts.push(format!("{} low", c.low));
-    let mut notes = Vec::new();
-    if s.in_tests > 0 {
-        notes.push(format!("{} in tests, not graded", s.in_tests));
-    }
-    if s.in_vendor > 0 {
-        notes.push(format!("{} in vendored code, weighted lower", s.in_vendor));
-    }
-    let extra = if notes.is_empty() {
-        String::new()
-    } else {
-        st.dim(&format!("   ({})", notes.join("; ")))
-    };
-    let _ = writeln!(
-        o,
-        " {}  {}{}",
-        st.dim("Findings"),
-        parts.join(st.dim(" · ").as_str()),
-        extra
-    );
-    if !r.suppressed.is_empty() {
-        let _ = writeln!(
-            o,
+    line(
+        &mut o,
+        format!(
             " {}  {}",
-            st.dim("Allowed "),
-            plural(
-                r.suppressed.len(),
-                "finding accepted by policy",
-                "findings accepted by policy"
-            )
+            target,
+            st.dim(&format!(
+                "{} · {} in {:.1}s · {}",
+                r.kind,
+                plural(r.result.files_scanned, "file", "files"),
+                r.elapsed.as_secs_f64(),
+                plural(r.result.assets.len(), "crypto asset", "crypto assets"),
+            ))
+        ),
+    );
+
+    // The answer: grade, one sentence, and what the counts refer to.
+    let list = rows(&r.result, &r.active);
+    let graded: Vec<_> = list.iter().filter(|x| x.kind != PathKind::Test).collect();
+    let tests = list.len() - graded.len();
+    let mut c = qunoq_engine::report::Counts::default();
+    for x in &graded {
+        c.add(x.finding.severity);
+    }
+    line(&mut o, String::new());
+    line(
+        &mut o,
+        format!(
+            " {} {}  {}",
+            st.grade(&s.grade),
+            st.bold(&format!("{:>3}/100", s.score)),
+            verdict(&c, &st)
+        ),
+    );
+    let mut counts = Vec::new();
+    for (n, label) in [
+        (c.critical, "critical"),
+        (c.high, "high"),
+        (c.medium, "medium"),
+        (c.low, "low"),
+    ] {
+        if n > 0 {
+            counts.push(format!("{n} {label}"));
+        }
+    }
+    let mut detail = Vec::new();
+    if !counts.is_empty() {
+        let scope = if s.in_vendor > 0 {
+            "in your code and vendored code"
+        } else {
+            "in your code"
+        };
+        detail.push(format!("{} {scope}", counts.join(" · ")));
+    }
+    if tests > 0 {
+        detail.push(format!(
+            "{} in tests and examples, not graded{}",
+            plural(tests, "finding", "findings"),
+            if all { "" } else { " (--all lists them)" }
+        ));
+    }
+    if !r.suppressed.is_empty() {
+        detail.push(format!("{} accepted by policy", r.suppressed.len()));
+    }
+    if !detail.is_empty() {
+        line(
+            &mut o,
+            // Lined up under the verdict: " X " + " " + "nnn/100" + "  ".
+            format!("{}{}", " ".repeat(14), st.dim(&detail.join("  ·  "))),
         );
     }
 
-    let list = rows(&r.result, &r.active);
-    if list.is_empty() {
-        let _ = writeln!(o);
-        let _ = writeln!(
-            o,
-            " {}",
-            st.green("No quantum-vulnerable or broken cryptography found.")
-        );
+    // Instant value: the few changes that move the grade most.
+    if !s.top_fixes.is_empty() {
+        line(&mut o, String::new());
+        line(&mut o, format!(" {}", st.bold("Fix first")));
+        let width = s
+            .top_fixes
+            .iter()
+            .map(|f| f.algorithm.chars().count())
+            .max()
+            .unwrap_or(0)
+            .min(22);
+        for (i, f) in s.top_fixes.iter().enumerate() {
+            let to = if f.replace_with.is_empty() {
+                String::new()
+            } else {
+                format!("→ {}", f.replace_with)
+            };
+            line(
+                &mut o,
+                format!(
+                    "  {}  {:<width$}  {}  {:<26} {} {}",
+                    st.dim(&format!("{}", i + 1)),
+                    clip(&f.algorithm, 22),
+                    st.dim(&format!("{:>9}", plural(f.findings, "use", "uses"))),
+                    to,
+                    st.dim(&format!("{} →", s.score)),
+                    st.green(&st.bold(&f.score_after.to_string())),
+                ),
+            );
+        }
+    }
+
+    // The findings themselves, one line each. Tests only with --all.
+    let shown: Vec<_> = if all {
+        list.iter().collect()
     } else {
-        let _ = writeln!(o);
-        let _ = writeln!(o, " {}", st.bold("Findings"));
-        let limit = if all { list.len() } else { 10 };
-        for row in list.iter().take(limit) {
+        graded.clone()
+    };
+    if !shown.is_empty() {
+        line(&mut o, String::new());
+        let title = if all { "Findings" } else { "In your code" };
+        line(&mut o, format!(" {}", st.bold(title)));
+        let limit = if all { shown.len() } else { 12 };
+        for row in shown.iter().take(limit) {
             let a = row.asset;
             let tag = match row.kind {
                 PathKind::Source => String::new(),
-                k => st.dim(&format!(" [{}]", k.as_str())),
+                k => st.dim(&format!("  {}", k.as_str())),
             };
-            let _ = writeln!(
-                o,
-                "  {} {:<22} {:<18} {}{}",
-                st.severity(row.finding.severity),
-                clip(&a.algorithm, 22),
-                clip(&a.purpose, 18),
-                st.cyan(&loc(&a.path, a.line)),
-                tag
+            line(
+                &mut o,
+                format!(
+                    "  {} {:<16} {} {}{}",
+                    st.severity(row.finding.severity),
+                    clip(&a.algorithm, 16),
+                    st.dim(&format!("{:<23}", clip(&a.purpose, 23))),
+                    st.cyan(&loc(&a.path, a.line)),
+                    tag
+                ),
             );
-            if !a.recommendation.is_empty() {
-                let _ = writeln!(
-                    o,
-                    "  {}{}",
-                    " ".repeat(9),
-                    st.dim(&format!("→ {}", clip(&a.recommendation, 110)))
-                );
-            }
         }
-        if list.len() > limit {
-            let _ = writeln!(o, "  {}", st.dim(&format!("… {} more. Use --all to list everything, or --html report.html for the full report.", list.len() - limit)));
+        let hidden = shown.len().saturating_sub(limit);
+        let mut more = Vec::new();
+        if hidden > 0 {
+            more.push(format!("{hidden} more"));
         }
-    }
 
-    if !s.top_fixes.is_empty() {
-        let _ = writeln!(o);
-        let _ = writeln!(o, " {}", st.bold("Biggest wins"));
-        for f in &s.top_fixes {
-            let _ = writeln!(
-                o,
-                "  Replace {:<26} {}  {} → {}",
-                f.algorithm,
-                st.dim(&format!(
-                    "{:>14}",
-                    plural(f.findings, "finding", "findings")
-                )),
-                s.score,
-                st.green(&format!("{} (+{})", f.score_after, f.lift))
+        if !more.is_empty() {
+            line(
+                &mut o,
+                format!(
+                    "  {}",
+                    st.dim(&format!("… {}: add --all to list them", more.join(", ")))
+                ),
             );
         }
     }
 
+    // What is in there, quantum-vulnerable or not: one line per posture.
     if !s.inventory.is_empty() {
-        let _ = writeln!(o);
-        let _ = writeln!(o, " {}", st.bold("Inventory"));
+        line(&mut o, String::new());
+        line(&mut o, format!(" {}", st.bold("Inventory")));
         for (label, posture) in [
             ("Quantum-vulnerable", "Vulnerable"),
-            ("Review", "Investigate"),
+            ("Broken or review", "Investigate"),
             ("Post-quantum", "PQC"),
             ("Quantum-safe", "Safe"),
         ] {
@@ -234,43 +268,88 @@ pub fn text_scan(r: &ScanReport, st: Style, all: bool) -> String {
             if items.is_empty() {
                 continue;
             }
-            let shown: Vec<String> = items.iter().take(8).cloned().collect();
             let more = if items.len() > 8 {
                 st.dim(&format!(" +{} more", items.len() - 8))
             } else {
                 String::new()
             };
-            let _ = writeln!(o, "  {:<19} {}{}", st.dim(label), shown.join(", "), more);
+            line(
+                &mut o,
+                format!(
+                    "  {:<19} {}{}",
+                    st.dim(label),
+                    items[..items.len().min(8)].join(", "),
+                    more
+                ),
+            );
         }
     }
 
-    let _ = writeln!(o);
+    // Policy result when there is one; otherwise, the next useful commands.
+    line(&mut o, String::new());
     let g = &r.gate;
-    let verdict = if g.failed() {
-        st.red(&st.bold(&format!(
-            "FAILED: {} the build",
-            plural(g.blocking, "finding blocks", "findings block")
-        )))
-    } else if g.fail_on == FailOn::Never {
-        st.dim("not gating")
+    if g.fail_on == FailOn::Never {
+        line(&mut o, format!(" {}", st.bold("Next")));
+        let mut next = vec![
+            (
+                "Full report in your browser",
+                "qunoq scan . --html report.html",
+            ),
+            ("Fail CI on high findings", "qunoq ci --fail-on high"),
+        ];
+        if r.active.is_empty() {
+            next.push(("Check your servers too", "qunoq tls example.com"));
+        } else {
+            next.push(("Accept what you can't fix yet", "qunoq init"));
+        }
+        for (label, cmd) in next {
+            // Pad before styling: escape codes would count toward the width.
+            line(
+                &mut o,
+                format!("  {}  {}", st.dim(&format!("{label:<29}")), st.cyan(cmd)),
+            );
+        }
     } else {
-        st.green(&st.bold("PASSED"))
-    };
-    let src = g
-        .policy
-        .as_deref()
-        .map(|p| st.dim(&format!("  ({p})")))
-        .unwrap_or_default();
-    let _ = writeln!(
-        o,
-        " {}  {} → {}{}",
-        st.dim("Policy "),
-        g.describe(),
-        verdict,
-        src
-    );
-    let _ = writeln!(o);
+        let verdict = if g.failed() {
+            st.red(&st.bold(&format!(
+                "FAILED: {} the build",
+                plural(g.blocking, "finding blocks", "findings block")
+            )))
+        } else {
+            st.green(&st.bold("PASSED"))
+        };
+        let src = g
+            .policy
+            .as_deref()
+            .map(|p| st.dim(&format!("  ({p})")))
+            .unwrap_or_default();
+        line(
+            &mut o,
+            format!(
+                " {}  {} → {}{}",
+                st.dim("Policy"),
+                g.describe(),
+                verdict,
+                src
+            ),
+        );
+    }
+    line(&mut o, String::new());
     o
+}
+
+/// One plain sentence that says what the grade means.
+fn verdict(c: &qunoq_engine::report::Counts, st: &Style) -> String {
+    let text = if c.total() == 0 {
+        "Nothing to fix in the code you ship."
+    } else if c.critical + c.high > 0 {
+        "Your code relies on cryptography a quantum computer can break."
+    } else if c.medium > 0 {
+        "Some quantum-vulnerable or weak cryptography to plan for."
+    } else {
+        "Only minor issues to review."
+    };
+    st.bold(text)
 }
 
 pub fn text_endpoints(r: &EndpointReport, st: Style) -> String {
@@ -669,7 +748,7 @@ pub fn scan_view(r: &ScanReport) -> Value {
         "inVendor": s.in_vendor,
         "posture": s.posture,
         "gate": { "failOn": r.gate.fail_on.label(), "allPaths": r.gate.all_paths, "blocking": r.gate.blocking, "failed": r.gate.failed(), "policy": r.gate.policy },
-        "topFixes": s.top_fixes.iter().map(|f| json!({ "algorithm": f.algorithm, "findings": f.findings, "scoreAfter": f.score_after, "lift": f.lift })).collect::<Vec<_>>(),
+        "topFixes": s.top_fixes.iter().map(|f| json!({ "algorithm": f.algorithm, "replaceWith": f.replace_with, "findings": f.findings, "scoreAfter": f.score_after, "lift": f.lift })).collect::<Vec<_>>(),
         "findings": findings,
         "suppressed": suppressed,
         "inventory": s.inventory,

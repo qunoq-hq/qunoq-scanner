@@ -9,6 +9,32 @@ use serde_json::Value;
 
 use crate::model::CryptoAsset;
 
+/// Manifests `parse_manifest` reads by exact package name. The older substring rules skip these files.
+pub fn is_parsed_manifest(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    matches!(
+        name,
+        "package.json"
+            | "composer.json"
+            | "go.mod"
+            | "Cargo.toml"
+            | "requirements.txt"
+            | "Pipfile"
+            | "pyproject.toml"
+            | "pom.xml"
+            | "build.gradle"
+            | "build.gradle.kts"
+            | "Gemfile"
+            | "Package.swift"
+            | "Podfile"
+            | "packages.config"
+            | "Directory.Packages.props"
+    ) || name.ends_with(".gemspec")
+        || name.ends_with(".csproj")
+        || name.ends_with(".fsproj")
+        || name.ends_with(".vbproj")
+}
+
 pub fn parse_manifest(path: &str, text: &str) -> Vec<CryptoAsset> {
     let name = path.rsplit('/').next().unwrap_or(path);
     match name {

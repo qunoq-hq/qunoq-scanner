@@ -46,7 +46,9 @@ Findings in tests, examples, fixtures and docs are listed but do not count: that
 in vendored code (`vendor/`, `node_modules/`, `third_party/`, ...) count for 0.25 each: it ships, but you fix
 it by upgrading. Findings accepted by the policy file do not count. Grades: A is 90 or more, B 75 or more, C 60 or more, D 40 or more, F below 40.
 
-"Biggest wins" shows, for each algorithm, the score you would reach by replacing it everywhere.
+"Fix first" lists the three algorithms whose replacement raises the score most, what to move each one to (picked from
+how your code uses it: ML-DSA for signatures, ML-KEM or the X25519MLKEM768 hybrid for key exchange and encryption,
+SHA-256 for broken hashes), and the score you would reach by replacing it everywhere in the code you ship.
 
 ## Endpoint grade (`qunoq tls`, `qunoq ssh`)
 

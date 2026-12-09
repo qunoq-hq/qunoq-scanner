@@ -14,27 +14,34 @@ It runs on your machine or in your CI runner. Your source code never leaves it.
 ```
 $ qunoq scan .
 
- qunoq 0.1.0  post-quantum readiness scan
+ qunoq 0.1.0 · post-quantum readiness
+ .  directory · 1284 files in 0.6s · 37 crypto assets
 
- Target   . (directory)
- Scanned  1,284 files in 0.6s, 37 crypto assets found
+  C   68/100  Your code relies on cryptography a quantum computer can break.
+              3 high · 2 medium · 1 low in your code  ·  2 findings in tests and examples, not graded (--all lists them)
 
-  C   68/100 quantum readiness
- Findings  0 critical · 3 high · 2 medium · 1 low   (2 in tests, not graded)
+ Fix first
+  1  RSA-2048     3 uses  → ML-KEM                     68 → 84
+  2  ECDSA         1 use  → ML-DSA                     68 → 74
+  3  SHA-1         1 use  → SHA-256                    68 → 70
 
- Findings
-  HIGH     RSA-2048               Key exchange       src/tls/client.go:42
-           → Move key exchange to the X25519MLKEM768 hybrid (ML-KEM, FIPS 203).
-  HIGH     ECDSA                  Digital signature  services/auth/jwt.py:17
-           → Plan the move to ML-DSA (FIPS 204) for signatures, or a hybrid while ecosystems catch up.
-  MEDIUM   SHA-1                  Hashing            scripts/legacy_hash.rb:8
-           → SHA-1 is broken today. Use SHA-256 or SHA-3.
-  ...
+ In your code
+  HIGH     RSA-2048         Key exchange            src/tls/client.go:42
+  HIGH     RSA-2048         Key exchange            src/tls/server.go:77
+  HIGH     RSA-2048         Key generation          scripts/gen_keys.sh:3
+  MEDIUM   ECDSA            Digital signature       services/auth/jwt.py:17
+  MEDIUM   SHA-1            Hashing (security use)  services/auth/tokens.rb:8
+  LOW      MD5              Hashing                 web/cache.js:31
 
- Biggest wins
-  Replace RSA-2048            3 findings  68 → 84 (+16)
+ Inventory
+  Quantum-vulnerable  RSA-2048 ×3, ECDSA ×1
+  Broken or review    SHA-1 ×1, MD5 ×1
+  Quantum-safe        AES-256-GCM ×12, SHA-256 ×19
 
- Policy   fail on high or above in first-party code → FAILED: 3 findings block the build
+ Next
+  Full report in your browser    qunoq scan . --html report.html
+  Fail CI on high findings       qunoq ci --fail-on high
+  Accept what you can't fix yet  qunoq init
 ```
 
 ## What it scans

@@ -126,6 +126,9 @@ pub struct InventoryRow {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TopFix {
     pub algorithm: String,
+    /// What to move to, e.g. "ML-DSA" or "X25519MLKEM768 (hybrid)". Empty when there is no single answer.
+    pub replace_with: String,
+    /// Graded findings only (tests excluded).
     pub findings: usize,
     pub score_after: u8,
     pub lift: u8,
@@ -202,6 +205,73 @@ pub fn rows<'a>(result: &'a ScanResult, findings: &'a [Finding]) -> Vec<Row<'a>>
     out
 }
 
+/// What to move an algorithm to, judged by what the code uses it for.
+pub fn replacement_for(
+    algorithm: &str,
+    purposes: Option<&std::collections::BTreeSet<&str>>,
+) -> String {
+    let a = algorithm.to_ascii_uppercase();
+    let uses = |p: &[&str]| purposes.is_some_and(|set| set.iter().any(|u| p.contains(u)));
+    let signing = uses(&[
+        "Digital signature",
+        "Certificate",
+        "Code signing",
+        "Authentication",
+    ]);
+    let exchange = uses(&[
+        "Key exchange",
+        "Data encryption",
+        "SSH",
+        "VPN",
+        "Encryption or signing",
+        "Key generation",
+    ]);
+    let r = if a.contains("ECB") {
+        "AES-GCM"
+    } else if a.starts_with("MD5") || a.starts_with("MD4") || a.starts_with("SHA-1") || a == "SHA1"
+    {
+        "SHA-256"
+    } else if a.starts_with("3DES")
+        || a.starts_with("DES")
+        || a.starts_with("TRIPLE")
+        || a.starts_with("RC4")
+        || a.starts_with("RC2")
+        || a.starts_with("BLOWFISH")
+    {
+        "AES-256-GCM"
+    } else if a.starts_with("OPENSSL 1")
+        || a.starts_with("OPENSSL 3.0")
+        || a.starts_with("OPENSSL 3.1")
+    {
+        "OpenSSL 3.5 or later"
+    } else if a.starts_with("TLS") || a.starts_with("SSL") {
+        "TLS 1.3"
+    } else if a.starts_with("ECDH")
+        || a.starts_with("X25519")
+        || a.starts_with("X448")
+        || a == "DH"
+        || a.starts_with("DH-")
+    {
+        "X25519MLKEM768 (hybrid)"
+    } else if a.starts_with("ECDSA")
+        || a.starts_with("ED25519")
+        || a.starts_with("ED448")
+        || a.starts_with("EDDSA")
+        || a.starts_with("DSA")
+    {
+        "ML-DSA"
+    } else if a.starts_with("RSA") {
+        match (signing, exchange) {
+            (true, false) => "ML-DSA",
+            (false, true) => "ML-KEM",
+            _ => "ML-KEM or ML-DSA",
+        }
+    } else {
+        ""
+    };
+    r.to_string()
+}
+
 /// Summarize a scan. `findings` is passed separately so callers can drop findings a policy allows.
 pub fn summarize(result: &ScanResult, findings: &[Finding]) -> Summary {
     let rows = rows(result, findings);
@@ -209,6 +279,7 @@ pub fn summarize(result: &ScanResult, findings: &[Finding]) -> Summary {
     let mut weighted = [0f64; 4];
     let (mut in_tests, mut in_vendor) = (0, 0);
     let mut by_algo: BTreeMap<String, ([f64; 4], usize)> = BTreeMap::new();
+    let mut purposes: HashMap<String, std::collections::BTreeSet<&str>> = HashMap::new();
     for r in &rows {
         counts.add(r.finding.severity);
         let w = match r.kind {
@@ -226,7 +297,13 @@ pub fn summarize(result: &ScanResult, findings: &[Finding]) -> Summary {
         weighted[i] += w;
         let e = by_algo.entry(r.asset.algorithm.clone()).or_default();
         e.0[i] += w;
-        e.1 += 1;
+        if w > 0.0 {
+            e.1 += 1;
+            purposes
+                .entry(r.asset.algorithm.clone())
+                .or_default()
+                .insert(r.asset.purpose.as_str());
+        }
     }
     let score = readiness(weighted[0], weighted[1], weighted[2], weighted[3]);
     let mut top_fixes: Vec<TopFix> = by_algo
@@ -239,6 +316,7 @@ pub fn summarize(result: &ScanResult, findings: &[Finding]) -> Summary {
                 weighted[3] - w[3],
             );
             TopFix {
+                replace_with: replacement_for(&algorithm, purposes.get(&algorithm)),
                 algorithm,
                 findings: n,
                 score_after: after,
@@ -265,10 +343,16 @@ pub fn summarize(result: &ScanResult, findings: &[Finding]) -> Summary {
             "PQC" => posture.pqc += 1,
             _ => posture.safe += 1,
         }
-        let e = inv.entry(a.algorithm.clone()).or_insert_with(|| {
+        // Detectors spell an unidentified algorithm "unknown" or "Unknown": one row either way.
+        let name = if a.algorithm.eq_ignore_ascii_case("unknown") {
+            "Unknown".to_string()
+        } else {
+            a.algorithm.clone()
+        };
+        let e = inv.entry(name.clone()).or_insert_with(|| {
             (
                 InventoryRow {
-                    algorithm: a.algorithm.clone(),
+                    algorithm: name,
                     family: a.family.clone(),
                     posture: a.quantum_posture.clone(),
                     purpose: a.purpose.clone(),
@@ -320,6 +404,27 @@ mod tests {
     #[test]
     fn path_kinds() {
         assert_eq!(path_kind("src/main.go"), PathKind::Source);
+        let set = |v: &[&'static str]| {
+            v.iter()
+                .copied()
+                .collect::<std::collections::BTreeSet<&str>>()
+        };
+        assert_eq!(
+            replacement_for("RSA-2048", Some(&set(&["Certificate"]))),
+            "ML-DSA"
+        );
+        assert_eq!(
+            replacement_for("RSA", Some(&set(&["Key exchange"]))),
+            "ML-KEM"
+        );
+        assert_eq!(
+            replacement_for("RSA", Some(&set(&["Key exchange", "Digital signature"]))),
+            "ML-KEM or ML-DSA"
+        );
+        assert_eq!(replacement_for("ECDSA-P256", None), "ML-DSA");
+        assert_eq!(replacement_for("X25519", None), "X25519MLKEM768 (hybrid)");
+        assert_eq!(replacement_for("AES-ECB", None), "AES-GCM");
+        assert_eq!(replacement_for("SHA-1", None), "SHA-256");
         assert_eq!(path_kind("src/tests/a.py"), PathKind::Test);
         assert_eq!(path_kind("pkg/a_test.go"), PathKind::Test);
         for p in [

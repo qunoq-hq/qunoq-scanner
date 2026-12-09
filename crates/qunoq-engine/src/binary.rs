@@ -283,6 +283,14 @@ fn contains(hay: &[u8], needle: &[u8]) -> bool {
 
 /// Analyze one executable. `path` is the display path relative to the scan root.
 pub fn analyze(path: &str, bytes: &[u8]) -> Vec<CryptoAsset> {
+    let mut out = analyze_all(path, bytes);
+    // One finding per rule and algorithm per binary: libssl.so.1.1 and libcrypto.so.1.1 are one old OpenSSL.
+    let mut seen = std::collections::HashSet::new();
+    out.retain(|a| seen.insert((a.rule_id.clone(), a.algorithm.clone())));
+    out
+}
+
+fn analyze_all(path: &str, bytes: &[u8]) -> Vec<CryptoAsset> {
     let mut out = Vec::new();
     let parsed = parse(bytes).unwrap_or(Parsed {
         libraries: Vec::new(),

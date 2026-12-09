@@ -1,6 +1,8 @@
-import { Fragment, useMemo, useState } from "react"
+import { Fragment, useMemo, useRef, useState } from "react"
 import {
   ArrowRightIcon,
+  CheckIcon,
+  CopyIcon,
   BoxIcon,
   ChevronRightIcon,
   CircleCheckIcon,
@@ -13,8 +15,7 @@ import {
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Checkbox } from "@/components/ui/checkbox"
+import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -31,8 +32,19 @@ const plural = (x: number, one: string, many = `${one}s`) => `${n(x)} ${x === 1 
 
 export function ScanReport({ data }: { data: ScanData }) {
   const kindIcon = data.targetKind === "container image" ? BoxIcon : data.targetKind === "file" ? FileCodeIcon : FolderIcon
+  const [tab, setTab] = useState("findings")
+  const [query, setQuery] = useState("")
+  const findingsRef = useRef<HTMLDivElement>(null)
+
+  // A "Fix first" row opens the findings for that algorithm.
+  const showAlgorithm = (algorithm: string) => {
+    setTab("findings")
+    setQuery(algorithm)
+    findingsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }
+
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-8 sm:px-8 sm:py-10">
+    <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-8 sm:px-8 sm:py-10">
       <Header
         eyebrow="Post-quantum readiness report"
         title={data.image ? `${data.target} (${data.image})` : data.target}
@@ -48,39 +60,36 @@ export function ScanReport({ data }: { data: ScanData }) {
         }
       />
 
-      <div className="grid gap-4 lg:grid-cols-5">
-        <GradeCard data={data} />
-        <BreakdownCard data={data} />
-      </div>
+      <SummaryCard data={data} onPick={showAlgorithm} />
 
-      {data.topFixes.length > 0 && <WinsCard data={data} />}
-
-      <Tabs defaultValue="findings" className="gap-4">
-        <TabsList>
-          <TabsTrigger value="findings" className="px-3">
-            Findings <CountBadge value={data.findings.length} />
-          </TabsTrigger>
-          <TabsTrigger value="inventory" className="px-3">
-            Inventory <CountBadge value={data.inventory.length} />
-          </TabsTrigger>
-          {data.suppressed.length > 0 && (
-            <TabsTrigger value="accepted" className="px-3">
-              Accepted <CountBadge value={data.suppressed.length} />
+      <div ref={findingsRef} className="scroll-mt-6">
+        <Tabs value={tab} onValueChange={(v) => setTab(v as string)} className="gap-4">
+          <TabsList>
+            <TabsTrigger value="findings" className="px-3">
+              Findings <CountBadge value={data.findings.length} />
             </TabsTrigger>
-          )}
-        </TabsList>
-        <TabsContent value="findings">
-          <FindingsTable findings={data.findings} />
-        </TabsContent>
-        <TabsContent value="inventory">
-          <InventoryTable data={data} />
-        </TabsContent>
-        {data.suppressed.length > 0 && (
-          <TabsContent value="accepted">
-            <AcceptedTable findings={data.suppressed} />
+            <TabsTrigger value="inventory" className="px-3">
+              Inventory <CountBadge value={data.inventory.length} />
+            </TabsTrigger>
+            {data.suppressed.length > 0 && (
+              <TabsTrigger value="accepted" className="px-3">
+                Accepted <CountBadge value={data.suppressed.length} />
+              </TabsTrigger>
+            )}
+          </TabsList>
+          <TabsContent value="findings">
+            <FindingsTable findings={data.findings} query={query} setQuery={setQuery} cryptoSeen={data.assets > 0} />
           </TabsContent>
-        )}
-      </Tabs>
+          <TabsContent value="inventory">
+            <InventoryTable data={data} />
+          </TabsContent>
+          {data.suppressed.length > 0 && (
+            <TabsContent value="accepted">
+              <AcceptedTable findings={data.suppressed} />
+            </TabsContent>
+          )}
+        </Tabs>
+      </div>
 
       <Footer version={data.version} generatedAt={data.generatedAt} />
     </div>
@@ -96,20 +105,15 @@ function CountBadge({ value }: { value: number }) {
 }
 
 function GateBadge({ gate }: { gate: ScanData["gate"] }) {
-  const policy =
-    gate.failOn === "never"
-      ? "No fail threshold is set. Use --fail-on or a qunoq.toml policy to gate builds."
-      : `Fails on ${gate.failOn} or above${gate.allPaths ? "" : " in first-party code"}${gate.policy ? ` (${gate.policy})` : ""}.`
-  const badge =
-    gate.failOn === "never" ? (
-      <Badge variant="outline">Report only</Badge>
-    ) : gate.failed ? (
-      <Badge variant="destructive">Policy failed · {n(gate.blocking)} blocking</Badge>
-    ) : (
-      <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
-        Policy passed
-      </Badge>
-    )
+  if (gate.failOn === "never") return null
+  const policy = `Fails on ${gate.failOn} or above${gate.allPaths ? "" : " in first-party code"}${gate.policy ? ` (${gate.policy})` : ""}.`
+  const badge = gate.failed ? (
+    <Badge variant="destructive">Policy failed · {n(gate.blocking)} blocking</Badge>
+  ) : (
+    <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+      Policy passed
+    </Badge>
+  )
   return (
     <Tooltip>
       <TooltipTrigger render={<span className="cursor-default">{badge}</span>} />
@@ -118,109 +122,188 @@ function GateBadge({ gate }: { gate: ScanData["gate"] }) {
   )
 }
 
-function GradeCard({ data }: { data: ScanData }) {
+const isShipped = (f: Finding) => f.pathKind !== "test"
+
+/** Severity counts for the code that ships (tests are not graded). */
+function shippedCounts(findings: Finding[]) {
+  const c = { critical: 0, high: 0, medium: 0, low: 0 }
+  for (const f of findings) if (isShipped(f)) c[f.severity === "info" ? "low" : f.severity]++
+  return c
+}
+
+/** One plain sentence that says what the grade means. Same wording as the terminal. */
+function verdict(c: ReturnType<typeof shippedCounts>) {
+  if (c.critical + c.high + c.medium + c.low === 0) return "Nothing to fix in the code you ship."
+  if (c.critical + c.high > 0) return "Your code relies on cryptography a quantum computer can break."
+  if (c.medium > 0) return "Some quantum-vulnerable or weak cryptography to plan for."
+  return "Only minor issues to review."
+}
+
+function SummaryCard({ data, onPick }: { data: ScanData; onPick: (algorithm: string) => void }) {
+  const c = shippedCounts(data.findings)
+  const tests = data.findings.length - data.findings.filter(isShipped).length
+  const counts = SEVERITY_ORDER.filter((s) => c[s as keyof typeof c] > 0)
   return (
-    <Card className="lg:col-span-2">
-      <CardContent className="flex h-full items-center gap-6">
-        <GradeRing grade={data.grade} score={data.score} />
-        <div className="flex flex-col gap-2">
-          <div>
-            <div className="text-3xl font-semibold tracking-tight tabular-nums">
-              {data.score}
-              <span className="text-base font-normal text-muted-foreground"> / 100</span>
+    <Card className="gap-0 py-0">
+      <div className="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        <div className="flex items-start gap-4 p-5 sm:items-center sm:gap-5 sm:p-6">
+          <span className="sm:hidden">
+            <GradeRing grade={data.grade} score={data.score} size={64} />
+          </span>
+          <span className="hidden sm:block">
+            <GradeRing grade={data.grade} score={data.score} />
+          </span>
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-semibold tracking-tight tabular-nums">{data.score}</span>
+              <span className="text-sm text-muted-foreground">/ 100 quantum readiness</span>
             </div>
-            <div className="text-sm text-muted-foreground">Quantum readiness</div>
-          </div>
-          <div>
-            <GateBadge gate={data.gate} />
+            <p className="text-base font-medium text-balance">{verdict(c)}</p>
+            {(counts.length > 0 || tests > 0) && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                {counts.map((s) => (
+                  <span key={s} className="inline-flex items-center gap-1.5">
+                    <SeverityDot severity={s} />
+                    <span className="text-foreground tabular-nums">{n(c[s as keyof typeof c])}</span> {s}
+                  </span>
+                ))}
+                {tests > 0 && (
+                  <Tooltip>
+                    <TooltipTrigger render={<span className="cursor-default underline decoration-dotted underline-offset-4" />}>
+                      {n(tests)} in tests, not graded
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-xs">
+                      Test keys and fixtures don't ship, so they don't affect the grade. Vendored code counts for a quarter.
+                    </TooltipContent>
+                  </Tooltip>
+                )}
+              </div>
+            )}
+            <div className="empty:hidden">
+              <GateBadge gate={data.gate} />
+            </div>
           </div>
         </div>
-      </CardContent>
+
+        {data.topFixes.length === 0 && <NextSteps />}
+        {data.topFixes.length > 0 && (
+          <div className="flex flex-col gap-1 border-t p-4 sm:p-5 lg:border-t-0 lg:border-l">
+            <div className="px-2 pb-2">
+              <div className="text-sm font-medium">Fix first</div>
+              <div className="text-xs text-muted-foreground">The changes that raise your grade the most.</div>
+            </div>
+            {data.topFixes.map((f, i) => (
+              <button
+                key={f.algorithm}
+                type="button"
+                onClick={() => onPick(f.algorithm)}
+                className="group grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-2 text-left text-sm transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+              >
+                <span className="text-xs text-muted-foreground tabular-nums">{i + 1}</span>
+                <span className="min-w-0">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate font-medium">{f.algorithm}</span>
+                    {f.replaceWith && (
+                      <>
+                        <ArrowRightIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                        <span className="truncate">{f.replaceWith}</span>
+                      </>
+                    )}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {plural(f.findings, "place")} <span className="opacity-0 transition-opacity group-hover:opacity-100">· show them</span>
+                  </span>
+                </span>
+                <span className="flex items-center gap-1.5 tabular-nums">
+                  <span className="text-muted-foreground">{data.score}</span>
+                  <ArrowRightIcon className="size-3.5 text-muted-foreground" />
+                  <span className="font-semibold">{f.scoreAfter}</span>
+                  <span className="w-8 text-xs text-emerald-600 dark:text-emerald-400">+{f.lift}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <PostureBar data={data} />
     </Card>
+  )
+}
+
+/** For a clean result: keep it that way. */
+function NextSteps() {
+  const steps = [
+    { label: "Keep it this way: fail CI on new high findings", cmd: "qunoq ci --fail-on high" },
+    { label: "Check your servers' TLS and SSH too", cmd: "qunoq tls example.com" },
+  ]
+  return (
+    <div className="flex flex-col gap-3 border-t p-5 sm:p-6 lg:border-t-0 lg:border-l">
+      <div>
+        <div className="text-sm font-medium">Next</div>
+        <div className="text-xs text-muted-foreground">Nothing to fix here. Two ways to stay ahead.</div>
+      </div>
+      {steps.map((s) => (
+        <div key={s.cmd} className="flex flex-col gap-1.5">
+          <span className="text-xs text-muted-foreground">{s.label}</span>
+          <CopyCommand cmd={s.cmd} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function CopyCommand({ cmd }: { cmd: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-md border bg-muted/40 py-1 pr-1 pl-3 font-mono text-xs">
+      <span className="truncate">{cmd}</span>
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        aria-label={copied ? "Copied" : `Copy ${cmd}`}
+        onClick={() => {
+          void navigator.clipboard?.writeText(cmd).then(() => {
+            setCopied(true)
+            setTimeout(() => setCopied(false), 1500)
+          })
+        }}
+      >
+        {copied ? <CheckIcon className="text-emerald-600" /> : <CopyIcon />}
+      </Button>
+    </div>
   )
 }
 
 const POSTURE_SEGMENTS = [
   { key: "vulnerable", label: "Quantum-vulnerable", className: "bg-red-500" },
-  { key: "investigate", label: "Review", className: "bg-amber-400" },
+  { key: "investigate", label: "Broken or review", className: "bg-amber-400" },
   { key: "pqc", label: "Post-quantum", className: "bg-sky-500" },
   { key: "safe", label: "Quantum-safe", className: "bg-emerald-500" },
 ] as const
 
-function BreakdownCard({ data }: { data: ScanData }) {
+/** Everything the scan saw, by posture: what is there, not only what is wrong. */
+function PostureBar({ data }: { data: ScanData }) {
   const total = POSTURE_SEGMENTS.reduce((s, p) => s + data.posture[p.key], 0)
+  if (total === 0) return null
   return (
-    <Card className="lg:col-span-3">
-      <CardContent className="flex flex-col gap-6">
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          {SEVERITY_ORDER.map((s) => (
-            <div key={s} className="flex flex-col gap-1">
-              <span className="flex items-center gap-2 text-sm text-muted-foreground capitalize">
-                <SeverityDot severity={s} />
-                {s}
-              </span>
-              <span className={cn("text-2xl font-semibold tabular-nums", data.counts[s as keyof typeof data.counts] === 0 && "text-muted-foreground/60")}>
-                {n(data.counts[s as keyof typeof data.counts])}
-              </span>
-            </div>
-          ))}
-        </div>
-        <div className="flex flex-col gap-2.5">
-          <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
-            {total > 0 &&
-              POSTURE_SEGMENTS.map((p) =>
-                data.posture[p.key] > 0 ? (
-                  <div key={p.key} className={p.className} style={{ width: `${(data.posture[p.key] / total) * 100}%` }} />
-                ) : null,
-              )}
-          </div>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            {POSTURE_SEGMENTS.map((p) => (
-              <span key={p.key} className="inline-flex items-center gap-1.5">
-                <span className={cn("size-2 rounded-full", p.className)} />
-                {p.label} <span className="text-foreground tabular-nums">{n(data.posture[p.key])}</span>
-              </span>
-            ))}
-          </div>
-          {data.nonSource > 0 && (
-            <p className="text-xs text-muted-foreground">
-              {plural(data.nonSource, "finding")} in tests, examples or vendored code count for a quarter in the grade.
-            </p>
-          )}
-        </div>
-      </CardContent>
-    </Card>
-  )
-}
-
-function WinsCard({ data }: { data: ScanData }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Biggest wins</CardTitle>
-        <CardDescription>The score you would reach by replacing each algorithm everywhere.</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {data.topFixes.map((f) => (
-          <div key={f.algorithm} className="grid grid-cols-[minmax(0,10rem)_1fr_auto] items-center gap-4 text-sm sm:grid-cols-[14rem_1fr_auto]">
-            <div className="truncate">
-              Replace <span className="font-medium">{f.algorithm}</span>
-              <div className="text-xs text-muted-foreground">{plural(f.findings, "finding")}</div>
-            </div>
-            <div className="relative h-2 rounded-full bg-muted">
-              <div className="absolute inset-y-0 left-0 rounded-full bg-foreground/15" style={{ width: `${f.scoreAfter}%` }} />
-              <div className="absolute inset-y-0 left-0 rounded-full bg-foreground" style={{ width: `${data.score}%` }} />
-            </div>
-            <div className="flex items-center gap-1.5 text-sm tabular-nums">
-              <span className="text-muted-foreground">{data.score}</span>
-              <ArrowRightIcon className="size-3.5 text-muted-foreground" />
-              <span className="font-medium">{f.scoreAfter}</span>
-              <span className="text-xs text-emerald-600 dark:text-emerald-400">+{f.lift}</span>
-            </div>
-          </div>
+    <div className="flex flex-col gap-2.5 border-t bg-muted/30 px-6 py-4">
+      <div className="flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full">
+        {POSTURE_SEGMENTS.map((p) =>
+          data.posture[p.key] > 0 ? (
+            <div key={p.key} className={cn("min-w-1 first:rounded-l-full last:rounded-r-full", p.className)} style={{ flexGrow: data.posture[p.key] }} />
+          ) : null,
+        )}
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span>{plural(total, "crypto asset")}</span>
+        {POSTURE_SEGMENTS.filter((p) => data.posture[p.key] > 0).map((p) => (
+          <span key={p.key} className="inline-flex items-center gap-1.5">
+            <span className={cn("size-2 rounded-full", p.className)} />
+            {p.label} <span className="text-foreground tabular-nums">{n(data.posture[p.key])}</span>
+          </span>
         ))}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   )
 }
 
@@ -232,11 +315,26 @@ function location(f: Finding) {
   return f.line ? `${f.path}:${f.line}` : f.path
 }
 
-function FindingsTable({ findings }: { findings: Finding[] }) {
-  const [query, setQuery] = useState("")
-  const present = SEVERITY_ORDER.filter((s) => findings.some((f) => f.severity === s))
+type Scope = "shipped" | "tests" | "all"
+const sev = (f: Finding) => (f.severity === "info" ? "low" : f.severity)
+
+function FindingsTable({
+  findings,
+  query,
+  setQuery,
+  cryptoSeen,
+}: {
+  findings: Finding[]
+  query: string
+  setQuery: (q: string) => void
+  cryptoSeen: boolean
+}) {
+  const present = SEVERITY_ORDER.filter((s) => findings.some((f) => sev(f) === s))
   const [severities, setSeverities] = useState<string[]>(present)
-  const [sourceOnly, setSourceOnly] = useState(false)
+  const shipped = findings.filter(isShipped).length
+  const tests = findings.length - shipped
+  // Start on the code that ships; a repo whose only findings are in tests starts on those.
+  const [scope, setScope] = useState<Scope>(shipped > 0 ? "shipped" : "all")
   const [open, setOpen] = useState<string | null>(null)
   const [limit, setLimit] = useState(PAGE)
 
@@ -244,11 +342,11 @@ function FindingsTable({ findings }: { findings: Finding[] }) {
     const q = query.trim().toLowerCase()
     return findings.filter(
       (f) =>
-        severities.includes(f.severity === "info" ? "low" : f.severity) &&
-        (!sourceOnly || f.pathKind === "source") &&
+        severities.includes(sev(f)) &&
+        (scope === "all" || (scope === "tests") !== isShipped(f)) &&
         (!q || `${f.algorithm} ${f.path} ${f.purpose} ${f.ruleId} ${f.recommendation}`.toLowerCase().includes(q)),
     )
-  }, [findings, query, severities, sourceOnly])
+  }, [findings, query, severities, scope])
   const shown = rows.slice(0, limit)
 
   if (findings.length === 0) {
@@ -258,7 +356,9 @@ function FindingsTable({ findings }: { findings: Finding[] }) {
           <ShieldCheckIcon className="size-8 text-emerald-500" />
           <div className="font-medium">No quantum-vulnerable or broken cryptography found</div>
           <p className="max-w-md text-sm text-muted-foreground">
-            The inventory tab lists every crypto asset the scan saw, including quantum-safe and post-quantum ones.
+            {cryptoSeen
+              ? "The inventory tab lists every crypto asset the scan saw, including quantum-safe and post-quantum ones."
+              : "The scan found no cryptography in use: no keys, certificates, crypto libraries or algorithm calls."}
           </p>
         </CardContent>
       </Card>
@@ -280,10 +380,19 @@ function FindingsTable({ findings }: { findings: Finding[] }) {
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <label className="flex items-center gap-2 text-sm text-muted-foreground select-none">
-          <Checkbox checked={sourceOnly} onCheckedChange={(v) => setSourceOnly(v)} />
-          First-party code only
-        </label>
+        {tests > 0 && shipped > 0 && (
+          <ToggleGroup value={[scope]} onValueChange={(v) => v[0] && setScope(v[0] as Scope)} variant="outline" size="sm" spacing={0}>
+            <ToggleGroupItem value="shipped" className="px-2.5">
+              Your code <span className="text-muted-foreground tabular-nums">{n(shipped)}</span>
+            </ToggleGroupItem>
+            <ToggleGroupItem value="tests" className="px-2.5">
+              Tests <span className="text-muted-foreground tabular-nums">{n(tests)}</span>
+            </ToggleGroupItem>
+            <ToggleGroupItem value="all" className="px-2.5">
+              All
+            </ToggleGroupItem>
+          </ToggleGroup>
+        )}
         <span className="text-sm text-muted-foreground sm:ml-auto">
           {rows.length === findings.length ? plural(findings.length, "finding") : `${n(rows.length)} of ${n(findings.length)}`}
         </span>
@@ -360,7 +469,19 @@ function FindingsTable({ findings }: { findings: Finding[] }) {
             {rows.length === 0 && (
               <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">
-                  No findings match these filters.
+                  No findings match these filters.{" "}
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="h-auto p-0"
+                    onClick={() => {
+                      setQuery("")
+                      setSeverities(present)
+                      setScope("all")
+                    }}
+                  >
+                    Clear filters
+                  </Button>
                 </TableCell>
               </TableRow>
             )}

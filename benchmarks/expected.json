@@ -72,18 +72,18 @@
       "RSA_KEYGEN_JAVA": 2
     },
     "grade": "D",
-    "score": 46
+    "score": 59
   },
   "laravel/framework": {
-    "findings": 30,
-    "first_party": 13,
+    "findings": 29,
+    "first_party": 12,
     "first_party_rules": {
-      "BIN_EOL_CRYPTO_LIB": 2,
+      "BIN_EOL_CRYPTO_LIB": 1,
       "BIN_SYMBOL": 1,
       "php-weak-hash": 10
     },
     "grade": "B",
-    "score": 79
+    "score": 82
   },
   "open-quantum-safe/liboqs": {
     "findings": 3,
@@ -112,8 +112,8 @@
       "py-keygen-ec": 2,
       "py-keygen-rsa": 1
     },
-    "grade": "D",
-    "score": 59
+    "grade": "C",
+    "score": 70
   },
   "psf/requests": {
     "findings": 15,

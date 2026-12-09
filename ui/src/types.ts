@@ -45,9 +45,11 @@ export interface ScanData {
   score: number
   counts: { critical: number; high: number; medium: number; low: number }
   nonSource: number
+  inTests: number
+  inVendor: number
   posture: { vulnerable: number; investigate: number; safe: number; pqc: number }
   gate: { failOn: string; allPaths: boolean; blocking: number; failed: boolean; policy: string | null }
-  topFixes: { algorithm: string; findings: number; scoreAfter: number; lift: number }[]
+  topFixes: { algorithm: string; replaceWith: string; findings: number; scoreAfter: number; lift: number }[]
   findings: Finding[]
   suppressed: Finding[]
   inventory: InventoryRow[]

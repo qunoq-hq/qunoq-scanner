@@ -2,7 +2,7 @@ import type { ReportData } from "@/types"
 
 /**
  * The CLI replaces the placeholder in index.html with the report JSON. During `npm run dev` the placeholder is
- * still there, so a sample is loaded instead (?sample=endpoints for the endpoint view).
+ * still there, so a sample from public/ is loaded instead (?sample=endpoints for the endpoint view).
  */
 export async function loadReport(): Promise<ReportData> {
   const el = document.getElementById("qunoq-data")
@@ -12,7 +12,8 @@ export async function loadReport(): Promise<ReportData> {
     return JSON.parse(raw) as ReportData
   }
   if (import.meta.env.DEV) {
-    const which = new URLSearchParams(location.search).get("sample") === "endpoints" ? "endpoints" : "scan"
+    // ?sample=endpoints, ?sample=clean, ... picks public/sample-<name>.json
+    const which = (new URLSearchParams(location.search).get("sample") ?? "scan").replace(/[^a-z0-9-]/gi, "")
     const res = await fetch(`/sample-${which}.json`)
     return (await res.json()) as ReportData
   }

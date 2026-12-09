@@ -253,6 +253,11 @@ pub fn detect_in_file(path: &str, text: &str) -> Vec<CryptoAsset> {
         if !rule.context_ok(text) {
             continue;
         }
+        // Manifests are read by exact package name in deps.rs; substring rules there only add noise
+        // (a workspace member called `openssl-tests`, the project's own crate).
+        if rule.category == "dependency" && crate::deps::is_parsed_manifest(path) {
+            continue;
+        }
         // PEM keys and certificates are read by the parser (parse.rs), which knows the real algorithm and line.
         if rule.category == "certificate" || rule.category == "key_file" {
             continue;
@@ -388,6 +393,19 @@ fn extended_algorithm(
 }
 
 fn extended_purpose(rule: &CompiledRule) -> &'static str {
+    let id = rule.id.as_str();
+    let keygen = id.contains("keygen")
+        || id.contains("genrsa")
+        || id.contains("newkey")
+        || id.contains("generate");
+    if keygen
+        && matches!(
+            rule.usage.as_deref(),
+            None | Some("other") | Some("encryption")
+        )
+    {
+        return "Key generation";
+    }
     match rule.usage.as_deref().unwrap_or("other") {
         "signing" => "Digital signature",
         "encryption" => "Data encryption",
@@ -500,7 +518,7 @@ fn asset_from_rule(
         "tls_config" => "Key exchange",
         "dependency" => "Library",
         _ if rule.id.starts_with("JWT_") => "Digital signature",
-        _ => infer_purpose(evidence),
+        _ => infer_purpose(evidence, algo),
     };
     CryptoAsset {
         id: format!("{}:{}:{}", rule.id, path, line),
@@ -522,7 +540,7 @@ fn asset_from_rule(
     }
 }
 
-fn infer_purpose(line: &str) -> &'static str {
+fn infer_purpose(line: &str, algo: &str) -> &'static str {
     let l = line.to_ascii_lowercase();
     if l.contains("sign")
         || l.contains("verify")
@@ -546,8 +564,13 @@ fn infer_purpose(line: &str) -> &'static str {
     {
         "Key generation"
     } else {
-        // Unknown use of a public-key primitive: assume the riskier key-establishment use.
-        "Key exchange"
+        // The line doesn't say: go by what the algorithm can do. RSA can do both; the scoring treats
+        // "Encryption or signing" like key exchange, the riskier of the two.
+        match family_of(algo) {
+            "ECDSA" | "EdDSA" | "DSA" | "ML-DSA" | "SLH-DSA" => "Digital signature",
+            "RSA" => "Encryption or signing",
+            _ => "Key exchange",
+        }
     }
 }
 
@@ -712,8 +735,10 @@ mod tests {
     fn go_mod_module_directive_is_not_a_dependency() {
         let gomod = "module github.com/golang-jwt/jwt/v5\n\ngo 1.21\n";
         assert!(detect_in_file("go.mod", gomod).is_empty());
+        // Manifests are read by exact package name (deps.rs), not by the substring rules here.
         let dep = "module example.com/app\n\nrequire golang.org/x/crypto v0.30.0\n";
-        assert!(detect_in_file("go.mod", dep)
+        assert!(detect_in_file("go.mod", dep).is_empty());
+        assert!(crate::deps::parse_manifest("go.mod", dep)
             .iter()
             .any(|a| a.line == Some(3)));
         let py = "[project]\nname = \"PyJWT\"\ndependencies = [\"python-jose\"]\n";
@@ -729,7 +754,7 @@ mod tests {
             .all(|a| a.line != Some(2)));
         let req = "pyjwt==2.8.0\n";
         assert!(
-            !detect_in_file("requirements.txt", req).is_empty(),
+            !crate::deps::parse_manifest("requirements.txt", req).is_empty(),
             "a real dependency still counts"
         );
     }
