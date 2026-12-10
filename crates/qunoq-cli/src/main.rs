@@ -9,7 +9,7 @@ mod upload;
 use anyhow::{bail, Context, Result};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use policy::{FailOn, Policy};
-use qunoq_engine::export::{to_cbom, to_csv, to_sarif_with, Suppressed};
+use qunoq_engine::export::{to_cbom, to_csv, to_sarif_with, to_sbom, Suppressed};
 use qunoq_engine::{report as summary, scan_path, Finding, ScanOptions};
 use report::{EndpointReport, Gate, ScanReport};
 use std::fs;
@@ -62,6 +62,8 @@ enum Format {
     Json,
     Sarif,
     Cbom,
+    /// CycloneDX 1.6 SBOM: every package the lockfiles and manifests name, with the links between them
+    Sbom,
     Csv,
     Html,
     Markdown,
@@ -87,6 +89,9 @@ struct ScanArgs {
     /// Also write a CycloneDX 1.6 CBOM to this file
     #[arg(long, value_name = "FILE")]
     cbom: Option<PathBuf>,
+    /// Also write a CycloneDX 1.6 SBOM (every package from the lockfiles, with dependencies) to this file
+    #[arg(long, value_name = "FILE")]
+    sbom: Option<PathBuf>,
     /// Also write the JSON report to this file
     #[arg(long, value_name = "FILE")]
     json: Option<PathBuf>,
@@ -298,6 +303,7 @@ fn scan(a: ScanArgs, ci: bool, no_color: bool, stdout_tty: bool) -> Result<ExitC
     opts.exclude.extend(pol.exclude.iter().cloned());
     opts.exclude.extend(a.exclude.iter().cloned());
     opts.skip_binaries = a.no_binaries;
+    opts.full_graph = a.sbom.is_some() || a.format == Format::Sbom;
 
     let progress = !a.quiet && std::io::stderr().is_terminal();
     if progress {
@@ -377,6 +383,7 @@ fn scan(a: ScanArgs, ci: bool, no_color: bool, stdout_tty: bool) -> Result<ExitC
                 to_sarif_with(&report.result, &report.active, &sup)? + "\n"
             }
             Format::Cbom => to_cbom(&report.result)? + "\n",
+            Format::Sbom => to_sbom(&report.result)? + "\n",
             Format::Csv => to_csv(&report.result)?,
             Format::Html => report::render_page(&report::scan_view(&report)),
             Format::ReportData => serde_json::to_string_pretty(&report::scan_view(&report))? + "\n",
@@ -388,6 +395,7 @@ fn scan(a: ScanArgs, ci: bool, no_color: bool, stdout_tty: bool) -> Result<ExitC
     for (path, f) in [
         (&a.sarif, Format::Sarif),
         (&a.cbom, Format::Cbom),
+        (&a.sbom, Format::Sbom),
         (&a.json, Format::Json),
         (&a.html, Format::Html),
         (&a.markdown, Format::Markdown),

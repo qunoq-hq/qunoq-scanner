@@ -83,6 +83,8 @@ pub struct ScanOptions {
     /// read, and the size limit rises to [`AUDIT_MAX_FILE_BYTES`]. For scanning someone else's repository, where the
     /// repository must not decide what the scan sees.
     pub audit: bool,
+    /// Also keep the whole dependency graph (every package), for an SBOM.
+    pub full_graph: bool,
 }
 
 /// Size limit in audit mode: above GitHub's 100 MB per-file limit, so in practice every committed file is read.
@@ -126,6 +128,10 @@ pub struct ScanResult {
     /// How packages reach each cryptography library, from committed lockfiles (see `graph`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dependency_graph: Option<crate::graph::DependencyGraph>,
+    /// Every package the lockfiles name, not only the crypto subgraph, for an SBOM. Only with
+    /// [`ScanOptions::full_graph`]; never part of the JSON report.
+    #[serde(skip)]
+    pub full_graph: Option<crate::graph::DependencyGraph>,
 }
 
 /// A dependency declared in a manifest such as package.json, go.mod or Cargo.toml.

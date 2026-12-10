@@ -16,8 +16,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::model::Dependency;
 
+mod attribute;
+pub mod imports;
 mod parse;
 
+pub use attribute::attribute;
 pub use parse::{is_graph_input, is_lockfile};
 
 /// Shortest paths kept per crypto library.
@@ -88,6 +91,17 @@ pub struct GraphCrypto {
     /// The algorithm family the library provides, or `Unknown`.
     pub algorithm: String,
     pub posture: String,
+    /// The catalog says the library offers a post-quantum algorithm (in some version; not necessarily this one).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pqc: bool,
+}
+
+/// A file of the repository's own code that imports a crypto library.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CodeUse {
+    pub path: String,
+    /// 1-based line of the import.
+    pub line: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -102,6 +116,19 @@ pub struct CryptoPaths {
     pub shortest: Vec<Vec<String>>,
     /// False when the source names the package but not what brings it in (go.mod's indirect modules).
     pub path_known: bool,
+    /// Files of the repository's own code that import it (up to `attribute::MAX_USES`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub used_in: Vec<CodeUse>,
+    /// How many files import it in all.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub used_in_files: usize,
+    /// Ids of crypto assets in the code that this library provides.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub assets: Vec<String>,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 /// One package as a source describes it, before sources are merged.
@@ -222,6 +249,7 @@ fn crypto_of(eco: &str, name: &str) -> Option<GraphCrypto> {
     Some(GraphCrypto {
         algorithm: d.0,
         posture: d.1,
+        pqc: attribute::catalog_entry(eco, name).is_some_and(|e| e.pqc_support),
     })
 }
 
@@ -239,6 +267,20 @@ fn scope_rank(s: &str) -> u8 {
 /// Builds the graph from the lockfiles and manifests a scan read. `files` holds each candidate file's text;
 /// `declared` is the scan's dependency list, used for manifests without a lockfile and for direct-dependency scopes.
 pub fn build(files: &[(String, String)], declared: &[Dependency]) -> Option<DependencyGraph> {
+    let (sources, limits) = read_sources(files, declared)?;
+    Some(merge(sources, limits, true))
+}
+
+/// Like [`build`], but keeps every package and edge, not only the crypto subgraph: the input of an SBOM.
+pub fn build_full(files: &[(String, String)], declared: &[Dependency]) -> Option<DependencyGraph> {
+    let (sources, limits) = read_sources(files, declared)?;
+    Some(merge(sources, limits, false))
+}
+
+fn read_sources(
+    files: &[(String, String)],
+    declared: &[Dependency],
+) -> Option<(Vec<Source>, Vec<String>)> {
     let mut sources: Vec<Source> = Vec::new();
     let mut limits = Vec::new();
     for (path, text) in files {
@@ -277,10 +319,11 @@ pub fn build(files: &[(String, String)], declared: &[Dependency]) -> Option<Depe
     if sources.is_empty() {
         return None;
     }
-    Some(merge(sources, limits))
+    Some((sources, limits))
 }
 
-fn merge(sources: Vec<Source>, mut limits: Vec<String>) -> DependencyGraph {
+/// Merges the sources into one graph; `prune` keeps only the crypto subgraph.
+fn merge(sources: Vec<Source>, mut limits: Vec<String>, prune: bool) -> DependencyGraph {
     // Global nodes, keyed by package id; projects are per source.
     let mut ids: Vec<String> = Vec::new();
     let mut pkgs: Vec<GraphPackage> = Vec::new();
@@ -428,25 +471,15 @@ fn merge(sources: Vec<Source>, mut limits: Vec<String>) -> DependencyGraph {
             direct_parents,
             path_known: !(pathless.contains(&t) && inn[t].is_empty()),
             shortest,
+            used_in: Vec::new(),
+            used_in_files: 0,
+            assets: Vec::new(),
         });
     }
-    // Most at risk and most widespread first.
-    let risk = |p: &GraphPackage| match p.crypto.as_ref().map(|c| c.posture.as_str()) {
-        Some("Vulnerable") => 0,
-        Some("Investigate") => 1,
-        _ => 2,
-    };
-    crypto_paths.sort_by(|a, b| {
-        let (pa, pb) = (&pkgs[at[&a.target]], &pkgs[at[&b.target]]);
-        risk(pa)
-            .cmp(&risk(pb))
-            .then(scope_rank(&pa.scope).cmp(&scope_rank(&pb.scope)))
-            .then(b.path_count.cmp(&a.path_count))
-            .then(a.target.cmp(&b.target))
-    });
+    sort_paths(&mut crypto_paths, &pkgs);
 
-    let mut kept: Vec<usize> = (0..n).filter(|i| keep[*i]).collect();
-    if kept.len() > MAX_SUBGRAPH {
+    let mut kept: Vec<usize> = (0..n).filter(|i| keep[*i] || !prune).collect();
+    if prune && kept.len() > MAX_SUBGRAPH {
         limits.push(format!(
             "Crypto subgraph has {} packages; the first {MAX_SUBGRAPH} are kept",
             kept.len()
@@ -472,6 +505,29 @@ fn merge(sources: Vec<Source>, mut limits: Vec<String>) -> DependencyGraph {
         crypto_paths,
         limits_hit: limits,
     }
+}
+
+/// Most at risk first, then what the code calls itself, then prod before dev, then the most widespread.
+fn sort_paths(paths: &mut [CryptoPaths], pkgs: &[GraphPackage]) {
+    let at: HashMap<&str, &GraphPackage> = pkgs.iter().map(|p| (p.id.as_str(), p)).collect();
+    let risk = |p: Option<&&GraphPackage>| match p
+        .and_then(|p| p.crypto.as_ref())
+        .map(|c| c.posture.as_str())
+    {
+        Some("Vulnerable") => 0,
+        Some("Investigate") => 1,
+        _ => 2,
+    };
+    let scope = |p: Option<&&GraphPackage>| scope_rank(p.map_or("unknown", |p| p.scope.as_str()));
+    paths.sort_by(|a, b| {
+        let (pa, pb) = (at.get(a.target.as_str()), at.get(b.target.as_str()));
+        risk(pa)
+            .cmp(&risk(pb))
+            .then(a.assets.is_empty().cmp(&b.assets.is_empty()))
+            .then(scope(pa).cmp(&scope(pb)))
+            .then(b.path_count.cmp(&a.path_count))
+            .then(a.target.cmp(&b.target))
+    });
 }
 
 /// Paths from any project to each node, counted over the graph with cycles collapsed (Tarjan), saturating.
@@ -615,3 +671,5 @@ fn shortest_paths(
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_more;

@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use chrono::Utc;
-use qunoq_engine::export::{cbom_primitive, to_cbom};
+use qunoq_engine::export::{cbom_primitive, to_cbom, to_sbom};
 use qunoq_engine::model::{CryptoAsset, ScanOptions, ScanResult};
 use qunoq_engine::scan::scan_path;
 use serde_json::Value;
@@ -263,4 +263,64 @@ fn dependency_graph_validates() {
         .map(|c| c["aggregate"].as_str().unwrap())
         .collect();
     assert_eq!(aggregates, ["complete", "incomplete"]);
+}
+
+#[test]
+fn sbom_lists_every_package_and_validates() {
+    let dir = tempfile::tempdir().unwrap();
+    let w = |p: &str, t: &str| {
+        let f = dir.path().join(p);
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(f, t).unwrap();
+    };
+    w(
+        "package-lock.json",
+        r#"{ "lockfileVersion": 3, "packages": {
+            "": { "name": "app", "dependencies": { "express": "4", "jsonwebtoken": "9" } },
+            "node_modules/express": { "version": "4.19.2", "dependencies": { "qs": "6" } },
+            "node_modules/qs": { "version": "6.11.0" },
+            "node_modules/jsonwebtoken": { "version": "9.0.2" } } }"#,
+    );
+    w(
+        "src/app.js",
+        "const jwt = require('jsonwebtoken');\njwt.sign(p, key, { algorithm: 'RS256' });\n",
+    );
+    let opts = ScanOptions {
+        full_graph: true,
+        ..ScanOptions::default()
+    };
+    let r = scan_path(dir.path(), &opts).unwrap();
+    // The report keeps the crypto subgraph only; the SBOM has every package.
+    let g = r.dependency_graph.as_ref().expect("graph");
+    assert!(!g.packages.iter().any(|p| p.name == "qs"));
+    let sbom = to_sbom(&r).unwrap();
+    let errors = schema_errors(&sbom);
+    assert!(errors.is_empty(), "{errors:#?}");
+    let v: Value = serde_json::from_str(&sbom).unwrap();
+    let names: Vec<&str> = v["components"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|c| c["name"].as_str())
+        .collect();
+    for n in ["express", "qs", "jsonwebtoken"] {
+        assert!(names.contains(&n), "{n} missing from {names:?}");
+    }
+    assert!(v["dependencies"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|d| d["ref"] == "pkg:npm/express@4.19.2" && d["dependsOn"][0] == "pkg:npm/qs@6.11.0"));
+    // The code imports jsonwebtoken: the report says so.
+    let jwt = g
+        .crypto_paths
+        .iter()
+        .find(|c| c.target == "pkg:npm/jsonwebtoken@9.0.2")
+        .unwrap();
+    assert_eq!(jwt.used_in[0].path, "src/app.js");
+
+    // Without full_graph there is no SBOM content.
+    let r = scan_path(dir.path(), &ScanOptions::default()).unwrap();
+    let v: Value = serde_json::from_str(&to_sbom(&r).unwrap()).unwrap();
+    assert!(v["components"].as_array().unwrap().is_empty());
 }

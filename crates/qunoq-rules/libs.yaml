@@ -813,3 +813,17 @@
   remediationId: migrate-off-swiftjwt
   refs:
     - "https://github.com/Kitura/Swift-JWT"
+
+# CocoaPods pods are looked up under swift too (crypto_lookup strips the subspec, so
+# BoringSSL-GRPC/Implementation matches BoringSSL-GRPC). The two below are CocoaPods names.
+- name: OpenSSL-Universal
+  ecosystem: swift
+  algorithms: [RSA, ECDSA, ECDH, AES, SHA-256, X.509]
+  pqcSupport: false
+  status: ok
+
+- name: BoringSSL-GRPC
+  ecosystem: swift
+  algorithms: [RSA, ECDSA, ECDH, X25519, AES-GCM, ChaCha20-Poly1305, SHA-256]
+  pqcSupport: false
+  status: ok

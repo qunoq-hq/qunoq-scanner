@@ -27,3 +27,10 @@ First public release.
   completeness label per lockfile or manifest. Reads npm, pnpm, Yarn, Cargo, Go, Poetry, uv, pip-compile, Pipfile,
   Composer, Bundler and NuGet lockfiles without installing anything. The CBOM gains library components, a
   `dependencies` graph and `compositions`.
+- Crypto paths also read bun.lock, npm lockfile version 1, pdm.lock, CocoaPods Podfile.lock and Elixir mix.lock,
+  and the library catalog gains the OpenSSL-Universal and BoringSSL-GRPC pods.
+- Crypto paths say which libraries the code itself calls: imports in Python, JavaScript and TypeScript, Go and Rust
+  files are matched to the graph (`used_in`), and each crypto finding in those files is tied to the library that
+  provides it (`assets`). Findings from Node.js `crypto`, Go's `crypto/...` or Python's `hashlib` get a standard-library
+  node. Libraries the catalog marks as offering post-quantum algorithms carry `pqc: true`.
+- `--sbom` and `--format sbom`: a CycloneDX 1.6 SBOM of every package the committed lockfiles and manifests name.

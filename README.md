@@ -94,6 +94,7 @@ qunoq scan . --html report.html               # also write a self-contained HTML
 qunoq scan . --format json > qunoq.json       # full JSON report
 qunoq scan . --sarif qunoq.sarif              # SARIF 2.1.0 for GitHub code scanning and IDEs
 qunoq scan . --cbom qunoq.cdx.json            # CycloneDX 1.6 cryptographic bill of materials (CBOM)
+qunoq scan . --sbom sbom.cdx.json             # CycloneDX 1.6 SBOM of every package in the lockfiles
 qunoq scan ./dist/server                      # a single binary
 qunoq scan ./their-repo --audit               # someone else's code: read every file, ignore their qunoq.toml
 docker save myapp:latest -o myapp.tar && qunoq scan myapp.tar
@@ -103,8 +104,8 @@ qunoq ssh git.example.com bastion.example.com:2222
 qunoq rules                                   # list detection rules
 ```
 
-Output formats: `text` (default), `json`, `sarif`, `cbom`, `csv`, `html` and `markdown`. Use `--format` for
-standard output, or `--sarif`, `--cbom`, `--json`, `--html` and `--markdown` to write several files in one run.
+Output formats: `text` (default), `json`, `sarif`, `cbom`, `sbom`, `csv`, `html` and `markdown`. Use `--format` for
+standard output, or `--sarif`, `--cbom`, `--sbom`, `--json`, `--html` and `--markdown` to write several files in one run.
 
 The HTML report is a single file that opens offline in any browser: a grade, the findings you can search and
 filter, the code around each one with the fix, the full crypto inventory, and a light and dark theme.
@@ -127,17 +128,33 @@ files (`dependencies`), marking the known cryptography libraries.
 From committed lockfiles it also works out how each cryptography library got into the project
 (`dependency_graph`): for example `app → express-jwt → jsonwebtoken`. It reads package-lock.json, pnpm-lock.yaml,
 yarn.lock (classic and Berry), Cargo.lock, go.mod, poetry.lock, uv.lock, pip-compile output with `# via` comments,
-Pipfile.lock, composer.lock, Gemfile.lock and NuGet packages.lock.json. Nothing is installed, resolved or fetched,
-so every source is labeled with what it can tell:
+Pipfile.lock, composer.lock, Gemfile.lock and NuGet packages.lock.json, plus:
+
+- bun.lock (Bun 1.2 and later): workspaces and nested copies of packages; bun.lockb stays unread.
+- package-lock.json version 1 (npm 6 and older): the nested `dependencies` tree and each package's `requires`.
+- pdm.lock: links from each package's requirement strings; direct dependencies from pyproject.toml.
+- Podfile.lock (CocoaPods): a subspec such as `Firebase/Core` counts as part of its pod, `Firebase`.
+- mix.lock (Elixir): Hex and git dependencies; direct dependencies from the `deps` list in mix.exs.
+
+Nothing is installed, resolved or fetched, so every source is labeled with what it can tell:
 
 - `complete`: the lockfile records every package and the links between them.
-- `partial`: every package is known but not always what brings it in (go.mod's indirect modules, Pipfile.lock).
+- `partial`: every package is known but not always what brings it in (go.mod's indirect modules, Pipfile.lock,
+  a mix.lock with git dependencies or no mix.exs).
 - `direct_only`: a manifest with no lockfile, so only its own dependencies are known.
 - `not_read`: a lockfile the scanner can't read (bun.lockb is binary), or a second lockfile in the same folder.
 
 The report keeps only the packages on a path to a cryptography library, with the number of paths to each library
 and up to 20 of the shortest. With `--cbom`, the CBOM adds those packages as `library` components with their
 package URLs, a `dependencies` graph, and a `compositions` entry per source marking it complete or incomplete.
+
+The scan also reads the imports in Python, JavaScript and TypeScript, Go and Rust files to tell which of those
+libraries the repository's own code calls (`used_in`), and ties each crypto finding in such a file to the library
+that provides its algorithm (`assets`). A finding that comes from the language's own crypto, such as Node.js
+`crypto`, Go's `crypto/...` packages or Python's `hashlib`, gets a library of its own in the graph.
+
+`--sbom FILE` (or `--format sbom`) writes a CycloneDX 1.6 SBOM of every package the lockfiles and manifests name,
+not only the crypto ones, with the links between them and a note for each source that is not complete.
 
 ## Use it in CI
 

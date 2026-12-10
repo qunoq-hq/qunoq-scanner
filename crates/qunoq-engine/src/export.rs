@@ -542,6 +542,51 @@ fn graph_parts(
     (libs, deps, comps)
 }
 
+/// A CycloneDX 1.6 SBOM of every package the committed lockfiles and manifests name, with the links between them.
+/// Needs a scan run with `ScanOptions::full_graph`; without lockfiles or manifests it lists no components.
+pub fn to_sbom(result: &ScanResult) -> Result<String, EngineError> {
+    let mut doc = json!({
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.6",
+        "version": 1,
+        "metadata": {
+            "timestamp": result.finished_at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+            "tools": { "components": [{ "type": "application", "name": "qunoq", "version": result.engine_version }] },
+            "properties": [prop(
+                "qunoq:method",
+                "Read from committed lockfiles and manifests; nothing was installed, resolved or run",
+            )],
+        },
+        "components": [],
+    });
+    if let Some(g) = &result.full_graph {
+        let (libs, deps, comps) = graph_parts(g, &std::collections::HashSet::new());
+        doc["components"] = json!(libs);
+        if !deps.is_empty() {
+            doc["dependencies"] = json!(deps);
+        }
+        if !comps.is_empty() {
+            doc["compositions"] = json!(comps);
+        }
+        let notes: Vec<Value> = g
+            .sources
+            .iter()
+            .filter(|s| s.completeness != "complete")
+            .map(|s| {
+                let why = s
+                    .note
+                    .clone()
+                    .unwrap_or_else(|| s.completeness.replace('_', " "));
+                prop("qunoq:incomplete-source", format!("{}: {why}", s.path))
+            })
+            .collect();
+        if let Some(arr) = doc["metadata"]["properties"].as_array_mut() {
+            arr.extend(notes);
+        }
+    }
+    serde_json::to_string_pretty(&doc).map_err(|e| EngineError::Export(e.to_string()))
+}
+
 pub fn to_csv(result: &ScanResult) -> Result<String, EngineError> {
     let mut out =
         String::from("id,type,path,line,algorithm,family,purpose,posture,confidence,rule_id\n");
@@ -610,6 +655,7 @@ mod tests {
             files_not_read: Vec::new(),
             dependencies: Vec::new(),
             dependency_graph: None,
+            full_graph: None,
         }
     }
 
