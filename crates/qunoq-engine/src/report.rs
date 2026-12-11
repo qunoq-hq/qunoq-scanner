@@ -36,7 +36,13 @@ impl PathKind {
 fn vendor_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(^|/)(vendor|vendored|node_modules|bower_components|third[_-]?party|3rd[_-]?party|external|externals|deps|libs|pods|carthage|site-packages|dist-packages|\.venv|venv|[^/]*upstream|[^/]+-sdk)/|(^|/)[a-z][\w.]*-v?\d+\.\d+(\.\d+)?/")
+        Regex::new(concat!(
+            r"(^|/)(vendor|vendored|node_modules|bower_components|third[_-]?party|3rd[_-]?party|external|externals|deps|libs|pods|carthage|site-packages|dist-packages|\.venv|venv|[^/]*upstream|[^/]+-sdk)/|(^|/)[a-z][\w.]*-v?\d+\.\d+(\.\d+)?/",
+            // A bundled copy of libsecp256k1 (bitcoin's src/secp256k1/, rust-secp256k1's depend/secp256k1/): the
+            // library's own sources, tests and examples, not calls the project makes. The library's own repository
+            // has no secp256k1/ folder above include/ or src/, so it still reads as source there.
+            r"|(^|/)(lib)?secp256k1(-zkp)?/(include|src|examples|contrib|ci|tools|doc|cmake)/",
+        ))
             .unwrap()
     })
 }
@@ -47,7 +53,10 @@ fn test_re() -> &'static Regex {
         Regex::new(concat!(
             r"(^|/)(tests?|__tests__|spec|specs|e2e|it|fixtures?|testdata|test[-_]?data|testing|testutils?|",
             r"test[-_]?(ca|certs?|keys?|vectors?|utils?|support|resources|helpers?|files|assets)|",
-            r"mocks?|__mocks__|stubs?|benches|benchmarks?|bogo|examples?|samples?|demos?|docs?|documentation)/",
+            r"mocks?|__mocks__|stubs?|benches|benchmarks?|bogo|examples?|samples?|demos?|docs?|documentation|",
+            // Fuzzing inputs (libsignal's fuzz/seeds/, a corpus of sample files) and CI configuration with its
+            // fixtures (vault's .github/actions/.../reject_chains/): none of it ships.
+            r"fuzz|fuzzing|fuzzers?|fuzz[-_]targets?|corpus|corpora|\.github)/",
             // certbot_integration_tests/, certbot-compatibility-test/, nginx-roundtrip-testdata/
             r"|(^|/)[^/]*[a-z0-9][-_](tests?|testdata|test[-_]data|fixtures)/",
             // a_test.go, a.test.ts, a.spec.js, a.tests.js, test_a.py, conftest.py
@@ -256,6 +265,7 @@ pub fn replacement_for(
     {
         "X25519MLKEM768 (hybrid)"
     } else if a.starts_with("ECDSA")
+        || a.starts_with("SCHNORR")
         || a.starts_with("ED25519")
         || a.starts_with("ED448")
         || a.starts_with("EDDSA")
@@ -443,6 +453,11 @@ mod tests {
             "certbot-ci/src/certbot_integration_tests/assets/key.pem",
             "certbot-compatibility-test/nginx/a.conf",
             "nginx/nginx-roundtrip-testdata/ssl.conf",
+            // libsignal's fuzz seed, a sample corpus, vault's CI test chains
+            "rust/attest/fuzz/seeds/dcap/cds2_test",
+            "fuzzing/corpus/x509/cert.der",
+            "corpus/a.pem",
+            ".github/actions/containerize/reject_chains/a.pem",
         ] {
             assert_eq!(path_kind(p), PathKind::Test, "{p}");
         }
@@ -461,6 +476,18 @@ mod tests {
             PathKind::Vendor
         );
         assert_eq!(path_kind("node_modules/x/index.js"), PathKind::Vendor);
+        // A bundled libsecp256k1 is vendored; the library's own repository and Go wrappers around it are not.
+        for p in [
+            "src/secp256k1/src/secp256k1.c",
+            "crypto/secp256k1/libsecp256k1/include/secp256k1.h",
+            "secp256k1-sys/depend/secp256k1/src/tests.c",
+        ] {
+            assert_eq!(path_kind(p), PathKind::Vendor, "{p}");
+        }
+        assert_eq!(path_kind("src/secp256k1.c"), PathKind::Source);
+        assert_eq!(path_kind("crypto/secp256k1/secp256.go"), PathKind::Source);
+        assert_eq!(path_kind("src/key.cpp"), PathKind::Source);
+        assert_eq!(replacement_for("Schnorr-secp256k1", None), "ML-DSA");
         assert_eq!(
             path_kind("usr/lib/python3/site-packages/x.py"),
             PathKind::Vendor

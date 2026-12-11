@@ -45,7 +45,8 @@ pub fn family_of(algo: &str) -> &'static str {
     if a.starts_with("RSA") {
         return "RSA";
     }
-    if a.starts_with("ECDSA") {
+    // BIP-340 Schnorr is an elliptic-curve signature like ECDSA: same quantum exposure, same ML-DSA replacement.
+    if a.starts_with("ECDSA") || a.starts_with("Schnorr") {
         return "ECDSA";
     }
     if a.starts_with("ECDH") || a.starts_with("X25519") || a.starts_with("X448") {

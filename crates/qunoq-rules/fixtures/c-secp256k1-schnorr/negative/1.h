@@ -1,0 +1,2 @@
+#include "secp256k1_extrakeys.h"
+SECP256K1_API SECP256K1_WARN_UNUSED_RESULT int secp256k1_schnorrsig_verify(

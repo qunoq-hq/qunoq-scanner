@@ -49,6 +49,10 @@ pub struct RawRule {
     pub patterns: Vec<String>,
     #[serde(default)]
     pub file_patterns: Vec<String>,
+    /// Paths the rule never applies to, even when `file_patterns` match (e.g. a bundled copy of the very library
+    /// whose API the rule looks for: its own tests and examples call that API, the project does not).
+    #[serde(default)]
+    pub exclude_paths: Vec<String>,
     /// File-level context: the rule only applies to files where one of these also matches
     /// (e.g. `sodium` for a libsodium call whose name other libraries share).
     #[serde(default)]
@@ -102,6 +106,7 @@ pub struct CompiledRule {
     pub patterns: Vec<Regex>,
     pub literals: Vec<String>,
     pub file_patterns: Vec<Regex>,
+    pub exclude_paths: Vec<Regex>,
     pub requires: Vec<Regex>,
     pub requires_absent: Vec<Regex>,
     pub not_patterns: Vec<Regex>,
@@ -151,10 +156,10 @@ impl CompiledRule {
     }
 
     pub fn matches_path(&self, path: &str) -> bool {
-        if self.file_patterns.is_empty() {
-            return true;
+        if self.exclude_paths.iter().any(|re| re.is_match(path)) {
+            return false;
         }
-        self.file_patterns.iter().any(|re| re.is_match(path))
+        self.file_patterns.is_empty() || self.file_patterns.iter().any(|re| re.is_match(path))
     }
 }
 
@@ -182,6 +187,7 @@ fn compile(raw: RawRule) -> Result<CompiledRule, RuleError> {
             .collect::<Result<Vec<_>, _>>()
     };
     let file_patterns = regexes(&raw.file_patterns)?;
+    let exclude_paths = regexes(&raw.exclude_paths)?;
     let requires = regexes(&raw.requires)?;
     let requires_absent = regexes(&raw.requires_absent)?;
     let not_patterns = regexes(&raw.not_patterns)?;
@@ -214,6 +220,7 @@ fn compile(raw: RawRule) -> Result<CompiledRule, RuleError> {
         patterns,
         literals,
         file_patterns,
+        exclude_paths,
         requires,
         requires_absent,
         not_patterns,
