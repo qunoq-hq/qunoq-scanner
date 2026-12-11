@@ -9,6 +9,8 @@ exclude = [
   "crates/*/tests/fixtures/**",
   "crates/qunoq-engine/src/testdata/**",
   "corpus/**",
+  # Expected results for other projects: rule names such as TLS_ECDHE_CIPHER, not configuration.
+  "benchmarks/**",
   "docs/**",
   "examples/**",
 ]
