@@ -143,7 +143,7 @@ pub fn text_scan(r: &ScanReport, st: Style, all: bool) -> String {
             " {} {}  {}",
             st.grade(&s.grade),
             st.bold(&format!("{:>3}/100", s.score)),
-            verdict(&c, &st)
+            verdict(&c, s.score, &st)
         ),
     );
     let mut counts = Vec::new();
@@ -351,12 +351,15 @@ pub fn text_scan(r: &ScanReport, st: Style, all: bool) -> String {
     o
 }
 
-/// One plain sentence that says what the grade means.
-fn verdict(c: &qunoq_engine::report::Counts, st: &Style) -> String {
+/// One plain sentence that says what the grade means. An F made of many medium findings (go-ethereum: 92 ECDSA uses)
+/// is not "some" cryptography to plan for.
+fn verdict(c: &qunoq_engine::report::Counts, score: u8, st: &Style) -> String {
     let text = if c.total() == 0 {
         "Nothing to fix in the code you ship."
     } else if c.critical + c.high > 0 {
         "Your code relies on cryptography a quantum computer can break."
+    } else if score < 40 {
+        "Quantum-vulnerable or weak cryptography in many places."
     } else if c.medium > 0 {
         "Some quantum-vulnerable or weak cryptography to plan for."
     } else {

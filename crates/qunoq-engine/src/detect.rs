@@ -232,7 +232,7 @@ pub fn detect_in_file(path: &str, text: &str) -> Vec<CryptoAsset> {
     for (idx, rule) in RULES.iter().enumerate() {
         let gate_ok = rule.gate.is_none() || hits[idx];
         if rule.is_extended() {
-            if !gate_ok || !matches_path(rule, path) || !rule.context_ok(text) {
+            if !gate_ok || !rule.matches_path(path) || !rule.context_ok(text) {
                 continue;
             }
             detect_extended(rule, path, text, &in_block, &mut out);
@@ -247,7 +247,7 @@ pub fn detect_in_file(path: &str, text: &str) -> Vec<CryptoAsset> {
         if !may_run {
             continue;
         }
-        if !rule.file_patterns.is_empty() && !matches_path(rule, path) {
+        if !rule.matches_path(path) {
             continue;
         }
         if !rule.context_ok(text) {
@@ -458,10 +458,6 @@ fn asset_from_extended(
         snippet_start: 0,
         recommendation: rule.recommendation.clone(),
     }
-}
-
-fn matches_path(rule: &CompiledRule, path: &str) -> bool {
-    rule.file_patterns.iter().any(|re| re.is_match(path))
 }
 
 fn path_looks_crypto(path: &str) -> bool {

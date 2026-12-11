@@ -332,6 +332,105 @@ rules:
     refs:
       - "https://csrc.nist.gov/pubs/fips/204/final"
 
+  - id: c-secp256k1-ecdsa
+    title: "libsecp256k1 ECDSA (c-cpp)"
+    category: code_pattern
+    algorithm: "ECDSA-secp256k1"
+    severity: high
+    confidence: 0.9
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: signing
+    remediation_id: classical-signature-to-mldsa
+    languages: ["c", "cpp"]
+    patterns:
+      - "\\bsecp256k1_ecdsa_(?:sign|sign_recoverable|verify|recover)\\s*\\("
+      - "\\bsecp256k1_ec_pubkey_create\\s*\\("
+    # Only files that include libsecp256k1's headers; the library's own declarations, definitions and doc comments
+    # are not calls.
+    requires:
+      - "#\\s*include\\s*[<\"](?:[\\w./]*/)?secp256k1"
+    not_patterns:
+      - "^\\s*(?:\\*|//|/\\*)"
+      - "^\\s*(?:SECP256K1_API\\b|(?:static\\s+)?(?:SECP256K1_INLINE\\s+)?(?:int|void)\\s+secp256k1_)"
+    # A bundled copy of libsecp256k1 (bitcoin's src/secp256k1/, go-ethereum's crypto/secp256k1/libsecp256k1/) is
+    # the library itself: its tests, examples and modules call its own API.
+    exclude_paths:
+      - "(^|/)(lib)?secp256k1(-zkp)?/(include|src|examples|contrib|ci|tools|doc|cmake)/"
+    file_patterns:
+      - "\\.(c|h)$"
+      - "\\.(cc|cpp|cxx|hpp|hh|hxx|h)$"
+    refs:
+      - "https://github.com/bitcoin-core/secp256k1"
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: c-secp256k1-schnorr
+    title: "libsecp256k1 Schnorr (BIP-340) (c-cpp)"
+    category: code_pattern
+    algorithm: "Schnorr-secp256k1"
+    severity: high
+    confidence: 0.9
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: signature
+    usage: signing
+    remediation_id: classical-signature-to-mldsa
+    languages: ["c", "cpp"]
+    patterns:
+      - "\\bsecp256k1_schnorrsig_(?:sign32|sign_custom|sign|verify)\\s*\\("
+      - "\\bsecp256k1_keypair_create\\s*\\("
+      - "\\bsecp256k1_musig_(?:pubkey_agg|partial_sign|partial_sig_agg)\\s*\\("
+    # Only files that include libsecp256k1's headers; the library's own declarations, definitions and doc comments
+    # are not calls.
+    requires:
+      - "#\\s*include\\s*[<\"](?:[\\w./]*/)?secp256k1"
+    not_patterns:
+      - "^\\s*(?:\\*|//|/\\*)"
+      - "^\\s*(?:SECP256K1_API\\b|(?:static\\s+)?(?:SECP256K1_INLINE\\s+)?(?:int|void)\\s+secp256k1_)"
+    # A bundled copy of libsecp256k1 (bitcoin's src/secp256k1/, go-ethereum's crypto/secp256k1/libsecp256k1/) is
+    # the library itself: its tests, examples and modules call its own API.
+    exclude_paths:
+      - "(^|/)(lib)?secp256k1(-zkp)?/(include|src|examples|contrib|ci|tools|doc|cmake)/"
+    file_patterns:
+      - "\\.(c|h)$"
+      - "\\.(cc|cpp|cxx|hpp|hh|hxx|h)$"
+    refs:
+      - "https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki"
+      - "https://csrc.nist.gov/pubs/fips/204/final"
+
+  - id: c-secp256k1-ecdh
+    title: "libsecp256k1 ECDH (c-cpp)"
+    category: code_pattern
+    algorithm: "ECDH-secp256k1"
+    severity: high
+    confidence: 0.9
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: kex
+    usage: key-exchange
+    remediation_id: classical-kex-to-mlkem
+    languages: ["c", "cpp"]
+    patterns:
+      - "\\bsecp256k1_(?:ecdh|ellswift_xdh)\\s*\\("
+    # Only files that include libsecp256k1's headers; the library's own declarations, definitions and doc comments
+    # are not calls.
+    requires:
+      - "#\\s*include\\s*[<\"](?:[\\w./]*/)?secp256k1"
+    not_patterns:
+      - "^\\s*(?:\\*|//|/\\*)"
+      - "^\\s*(?:SECP256K1_API\\b|(?:static\\s+)?(?:SECP256K1_INLINE\\s+)?(?:int|void)\\s+secp256k1_)"
+    # A bundled copy of libsecp256k1 (bitcoin's src/secp256k1/, go-ethereum's crypto/secp256k1/libsecp256k1/) is
+    # the library itself: its tests, examples and modules call its own API.
+    exclude_paths:
+      - "(^|/)(lib)?secp256k1(-zkp)?/(include|src|examples|contrib|ci|tools|doc|cmake)/"
+    file_patterns:
+      - "\\.(c|h)$"
+      - "\\.(cc|cpp|cxx|hpp|hh|hxx|h)$"
+    refs:
+      - "https://github.com/bitcoin/bips/blob/master/bip-0324.mediawiki"
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
   - id: c-ssl-old-protocol
     title: "Ssl old protocol (c-cpp)"
     category: code_pattern

@@ -132,9 +132,11 @@ function shippedCounts(findings: Finding[]) {
 }
 
 /** One plain sentence that says what the grade means. Same wording as the terminal. */
-function verdict(c: ReturnType<typeof shippedCounts>) {
+function verdict(c: ReturnType<typeof shippedCounts>, score: number) {
   if (c.critical + c.high + c.medium + c.low === 0) return "Nothing to fix in the code you ship."
   if (c.critical + c.high > 0) return "Your code relies on cryptography a quantum computer can break."
+  // An F made of many medium findings is not "some" cryptography to plan for.
+  if (score < 40) return "Quantum-vulnerable or weak cryptography in many places."
   if (c.medium > 0) return "Some quantum-vulnerable or weak cryptography to plan for."
   return "Only minor issues to review."
 }
@@ -158,7 +160,7 @@ function SummaryCard({ data, onPick }: { data: ScanData; onPick: (algorithm: str
               <span className="text-3xl font-semibold tracking-tight tabular-nums">{data.score}</span>
               <span className="text-sm text-muted-foreground">/ 100 quantum readiness</span>
             </div>
-            <p className="text-base font-medium text-balance">{verdict(c)}</p>
+            <p className="text-base font-medium text-balance">{verdict(c, data.score)}</p>
             {(counts.length > 0 || tests > 0) && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                 {counts.map((s) => (
