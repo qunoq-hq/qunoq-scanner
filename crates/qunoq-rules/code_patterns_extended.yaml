@@ -2962,6 +2962,25 @@ rules:
     refs:
       - "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf"
 
+  - id: ruby-dh
+    title: "Diffie-Hellman key exchange (ruby)"
+    category: code_pattern
+    algorithm: "DH"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: kex
+    usage: key-exchange
+    remediation_id: classical-kex-to-mlkem
+    languages: ["ruby"]
+    patterns:
+      - "OpenSSL::PKey::DH\\.(?:new|generate)\\("
+    file_patterns:
+      - "(\\.(rb|rake)|(^|/)Gemfile)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+
   - id: ruby-ecb-mode
     title: "Ecb mode (ruby)"
     category: code_pattern
@@ -2980,6 +2999,35 @@ rules:
       - "(\\.(rb|rake)|(^|/)Gemfile)$"
     refs:
       - "https://csrc.nist.gov/pubs/sp/800/38/a/final"
+
+  - id: ruby-ecdh
+    title: "ECDH key exchange (ruby)"
+    category: code_pattern
+    algorithm: "ECDH"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: kex
+    usage: key-exchange
+    remediation_id: classical-kex-to-mlkem
+    languages: ["ruby"]
+    patterns:
+      - "OpenSSL::PKey::EC\\.(?:new|generate)\\("
+      - "\\.dh_compute_key\\s*\\("
+      - "\\.derive\\s*\\(\\s*\\w*(?:peer|public|pub|ephemeral)"
+    # An EC key is ECDH only in a file that derives a shared secret with it (Apple Pay, ECIES, ...); the same
+    # key loaded for signing is ECDSA (ruby-keygen-ec).
+    requires:
+      - "\\.dh_compute_key\\s*\\("
+      - "\\.derive\\s*\\(\\s*\\w*(?:peer|public|pub|ephemeral)"
+    not_patterns:
+      - "^\\s*#"
+    file_patterns:
+      - "(\\.(rb|rake)|(^|/)Gemfile)$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/203/final"
+      - "https://ruby.github.io/openssl/OpenSSL/PKey/EC.html"
 
   - id: ruby-keygen-dsa
     title: "Keygen dsa (ruby)"
@@ -3014,6 +3062,10 @@ rules:
     languages: ["ruby"]
     patterns:
       - "OpenSSL::PKey::EC\\.generate\\("
+    # A file that derives a shared secret with its EC keys is ECDH (ruby-ecdh).
+    requires_absent:
+      - "\\.dh_compute_key\\s*\\("
+      - "\\.derive\\s*\\(\\s*\\w*(?:peer|public|pub|ephemeral)"
     file_patterns:
       - "(\\.(rb|rake)|(^|/)Gemfile)$"
     refs:

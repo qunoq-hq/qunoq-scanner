@@ -178,6 +178,7 @@ pub fn scan_path(root: &Path, opts: &ScanOptions) -> Result<ScanResult, EngineEr
                 dedupe_dependencies(&mut assets);
                 dedupe_same_line(&mut assets);
                 classify_hash_uses(&mut assets, &rel_s, &text);
+                crate::keyuse::refine_rsa_purposes(&mut assets, &text);
                 crate::snippet::attach(&mut assets, &text);
                 Some((rel_s, hash, assets, false))
             };

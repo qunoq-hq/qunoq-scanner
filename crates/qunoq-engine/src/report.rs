@@ -229,14 +229,10 @@ pub fn replacement_for(
         "Code signing",
         "Authentication",
     ]);
-    let exchange = uses(&[
-        "Key exchange",
-        "Data encryption",
-        "SSH",
-        "VPN",
-        "Encryption or signing",
-        "Key generation",
-    ]);
+    let exchange = uses(&["Key exchange", "Data encryption", "SSH", "VPN"]);
+    // A key generated or loaded with no use in sight: next to signatures of the same algorithm it is most likely
+    // one of their keys; alone, it is treated like key exchange, the riskier use.
+    let unsure = uses(&["Encryption or signing", "Key generation"]);
     let r = if a.contains("ECB") {
         "AES-GCM"
     } else if a.starts_with("MD5") || a.starts_with("MD4") || a.starts_with("SHA-1") || a == "SHA1"
@@ -273,7 +269,7 @@ pub fn replacement_for(
     {
         "ML-DSA"
     } else if a.starts_with("RSA") {
-        match (signing, exchange) {
+        match (signing, exchange || (unsure && !signing)) {
             (true, false) => "ML-DSA",
             (false, true) => "ML-KEM",
             _ => "ML-KEM or ML-DSA",
@@ -431,6 +427,30 @@ mod tests {
         );
         assert_eq!(
             replacement_for("RSA", Some(&set(&["Key exchange", "Digital signature"]))),
+            "ML-KEM or ML-DSA"
+        );
+        // Keys with no use in sight follow the rest of the algorithm's uses.
+        assert_eq!(
+            replacement_for("RSA", Some(&set(&["Key generation", "Digital signature"]))),
+            "ML-DSA"
+        );
+        assert_eq!(
+            replacement_for("RSA-2048", Some(&set(&["Key generation", "Certificate"]))),
+            "ML-DSA"
+        );
+        assert_eq!(
+            replacement_for("RSA", Some(&set(&["Key generation"]))),
+            "ML-KEM"
+        );
+        assert_eq!(
+            replacement_for(
+                "RSA",
+                Some(&set(&[
+                    "Encryption or signing",
+                    "Data encryption",
+                    "Digital signature"
+                ]))
+            ),
             "ML-KEM or ML-DSA"
         );
         assert_eq!(replacement_for("ECDSA-P256", None), "ML-DSA");

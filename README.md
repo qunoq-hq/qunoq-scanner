@@ -51,7 +51,7 @@ $ qunoq scan .
 
 | Target | Command | What it finds |
 |---|---|---|
-| Source code | `qunoq scan .` | 200 rules across Java, Kotlin, Python, Go, JavaScript/TypeScript, C/C++, C#, Rust, Ruby, PHP, Swift and shell scripts: key generation, signing, key exchange, ciphers, hashes, JWT algorithms |
+| Source code | `qunoq scan .` | 202 rules across Java, Kotlin, Python, Go, JavaScript/TypeScript, C/C++, C#, Rust, Ruby, PHP, Swift and shell scripts: key generation, signing, key exchange, ciphers, hashes, JWT algorithms |
 | Dependencies | `qunoq scan .` | Crypto libraries in npm, PyPI, Maven/Gradle, Go modules, Cargo, RubyGems, Composer, NuGet and Swift manifests |
 | Keys and certificates | `qunoq scan .` | PEM/DER certificates and keys: algorithm, key size, expiry; CA bundles collapse to one line |
 | Config files | `qunoq scan .` | TLS versions and cipher suites in nginx, Apache and other server configs (.conf, .cfg, YAML, JSON, XML, properties) |
