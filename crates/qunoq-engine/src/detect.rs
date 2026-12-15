@@ -392,7 +392,7 @@ fn extended_algorithm(
     algo
 }
 
-fn extended_purpose(rule: &CompiledRule) -> &'static str {
+fn extended_purpose(rule: &CompiledRule, algo: &str) -> &'static str {
     let id = rule.id.as_str();
     let keygen = id.contains("keygen")
         || id.contains("genrsa")
@@ -421,7 +421,10 @@ fn extended_purpose(rule: &CompiledRule) -> &'static str {
             "mac" => "Authentication",
             "kdf" => "Key derivation",
             "rng" => "Random generation",
-            _ => "Key exchange",
+            "kex" | "kem" => "Key exchange",
+            // A bare algorithm name (`KeyFactory.getInstance("RSA")`) says nothing about the use: go by what the
+            // algorithm can do. Calling every RSA key "Key exchange" mislabelled signing code.
+            _ => purpose_of_family(algo),
         },
     }
 }
@@ -447,7 +450,7 @@ fn asset_from_extended(
         line: Some(line),
         algorithm: algo.to_string(),
         family: family_of(algo).to_string(),
-        purpose: extended_purpose(rule).to_string(),
+        purpose: extended_purpose(rule, algo).to_string(),
         library: None,
         key_size,
         confidence: rule.confidence,
@@ -560,13 +563,17 @@ fn infer_purpose(line: &str, algo: &str) -> &'static str {
     {
         "Key generation"
     } else {
-        // The line doesn't say: go by what the algorithm can do. RSA can do both; the scoring treats
-        // "Encryption or signing" like key exchange, the riskier of the two.
-        match family_of(algo) {
-            "ECDSA" | "EdDSA" | "DSA" | "ML-DSA" | "SLH-DSA" => "Digital signature",
-            "RSA" => "Encryption or signing",
-            _ => "Key exchange",
-        }
+        purpose_of_family(algo)
+    }
+}
+
+/// The line doesn't say: go by what the algorithm can do. RSA can do both; the scoring treats
+/// "Encryption or signing" like key exchange, the riskier of the two, and `keyuse` narrows it from the file.
+fn purpose_of_family(algo: &str) -> &'static str {
+    match family_of(algo) {
+        "ECDSA" | "EdDSA" | "DSA" | "ML-DSA" | "SLH-DSA" => "Digital signature",
+        "RSA" => "Encryption or signing",
+        _ => "Key exchange",
     }
 }
 

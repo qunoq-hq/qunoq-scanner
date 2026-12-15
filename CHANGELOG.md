@@ -7,7 +7,7 @@ All notable changes to this project are documented here. The format follows
 
 First public release.
 
-- Source code scanning with 201 rules (Java, Kotlin, Python, Go, JavaScript/TypeScript, C/C++, C#, Rust, Ruby, PHP, Swift, shell), plus dependency manifests for 9 package ecosystems,
+- Source code scanning with 203 rules (Java, Kotlin, Python, Go, JavaScript/TypeScript, C/C++, C#, Rust, Ruby, PHP, Swift, shell), plus dependency manifests for 9 package ecosystems,
   certificates and keys, and TLS server configuration.
 - Compiled binary analysis (ELF, Mach-O, PE): linked crypto libraries, embedded OpenSSL versions, crypto
   symbols, Go standard-library crypto and TLS stack version, Rust crypto crates.
