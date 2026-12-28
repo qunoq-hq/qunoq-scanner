@@ -174,3 +174,30 @@ fn unknown_policy_key_is_an_error() {
         .unwrap();
     assert_eq!(out.status.code(), Some(2));
 }
+
+#[test]
+fn cbom_names_the_scanned_project_and_commit() {
+    let dir = repo_with_rsa();
+    let git = dir.path().join(".git");
+    std::fs::create_dir(&git).unwrap();
+    let sha = "0123456789abcdef0123456789abcdef01234567";
+    std::fs::write(git.join("HEAD"), format!("{sha}\n")).unwrap();
+    std::fs::write(
+        git.join("config"),
+        "[remote \"origin\"]\n\turl = https://user:secret@example.com/acme/shop.git\n",
+    )
+    .unwrap();
+    let out = bin()
+        .args(["scan", dir.path().to_str().unwrap(), "--format", "cbom"])
+        .env_remove("QUNOQ_PROJECT")
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(!stdout.contains("secret"));
+    let v: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    let c = &v["metadata"]["component"];
+    assert_eq!(c["type"], "application");
+    assert_eq!(c["group"], "acme");
+    assert_eq!(c["name"], "shop");
+    assert_eq!(c["version"], sha);
+}

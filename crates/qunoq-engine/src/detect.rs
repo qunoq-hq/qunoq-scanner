@@ -326,31 +326,40 @@ fn detect_extended(
         if rule.line_excluded(line) {
             continue;
         }
-        let caps = re.captures(line);
-        let group = |name: &Option<String>| {
-            let name = name.as_deref()?;
-            caps.as_ref()?.name(name).map(|m| m.as_str().to_string())
+        // One capture per line, or every one of them when the rule lists several algorithms on a line.
+        let all: Vec<regex::Captures> = if rule.all_algorithms {
+            rule.patterns
+                .iter()
+                .flat_map(|p| p.captures_iter(line))
+                .collect()
+        } else {
+            re.captures(line).into_iter().collect()
         };
-        let matched = caps
-            .as_ref()
-            .and_then(|c| c.get(0))
-            .map(|m| m.as_str())
-            .unwrap_or(line);
-        let key_size = group(&rule.key_size_group).and_then(|s| key_bits_from(&s));
-        let algo = extended_algorithm(
-            rule,
-            group(&rule.algorithm_group).as_deref(),
-            key_size,
-            matched,
-        );
-        out.push(asset_from_extended(
-            rule,
-            path,
-            i as u32 + 1,
-            line,
-            &algo,
-            key_size,
-        ));
+        let mut seen: Vec<String> = Vec::new();
+        for caps in all {
+            let group = |name: &Option<String>| {
+                let name = name.as_deref()?;
+                caps.name(name).map(|m| m.as_str().to_string())
+            };
+            let matched = caps.get(0).map_or(line, |m| m.as_str());
+            let key_size = group(&rule.key_size_group).and_then(|s| key_bits_from(&s));
+            let algo = extended_algorithm(
+                rule,
+                group(&rule.algorithm_group).as_deref(),
+                key_size,
+                matched,
+            );
+            if seen.contains(&algo) {
+                continue;
+            }
+            let mut asset = asset_from_extended(rule, path, i as u32 + 1, line, &algo, key_size);
+            // Asset ids are unique: the first keeps the usual form, the others add their algorithm.
+            if !seen.is_empty() {
+                asset.id = format!("{}:{algo}", asset.id);
+            }
+            seen.push(algo);
+            out.push(asset);
+        }
     }
 }
 
@@ -369,7 +378,8 @@ fn extended_algorithm(
             None => a,
         })
         .unwrap_or_else(|| rule.algorithm.clone());
-    if rule.posture.as_deref() == Some("PQC") {
+    // `mldsa.MLDSA65` already named its parameter set; only a generic match needs refining.
+    if rule.posture.as_deref() == Some("PQC") && !algo.starts_with("ML-DSA-") {
         let m = matched.to_ascii_lowercase();
         if m.contains("dilithium") || m.contains("dsa") || m.contains("_sig") {
             algo = if m.contains("slh") || m.contains("sphincs") {

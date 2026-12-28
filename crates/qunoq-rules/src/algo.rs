@@ -25,7 +25,7 @@ pub fn family_of(algo: &str) -> &'static str {
     let a = algo;
     if a.starts_with("X25519MLKEM")
         || a.contains("hybrid")
-        || a.contains("MLKEM") && a.contains("X25519")
+        || a.contains("MLKEM") && (a.contains("X25519") || a.starts_with("SecP"))
     {
         return "Hybrid PQC";
     }
@@ -82,11 +82,17 @@ pub fn family_of(algo: &str) -> &'static str {
     if a.starts_with("MD5") {
         return "MD5";
     }
+    if a.starts_with("SHAKE") || a.starts_with("SHA3") || a.starts_with("SHA-3-") {
+        return "SHA-3";
+    }
     if a.starts_with("SHA") {
         return "SHA-2";
     }
     if a.starts_with("HMAC") {
         return "HMAC";
+    }
+    if a == "bcrypt" {
+        return "bcrypt";
     }
     if a.starts_with("TLS1.") || a.starts_with("SSL") {
         return "Legacy TLS";
@@ -112,7 +118,7 @@ pub fn risk_of(algo: &str) -> &'static str {
     }
     match family_of(algo) {
         "RSA" | "ECDSA" | "ECDH" | "DH" | "EdDSA" | "DSA" => "Vulnerable",
-        "AES" | "ChaCha20" | "SHA-2" | "HMAC" => "Safe",
+        "AES" | "ChaCha20" | "SHA-2" | "SHA-3" | "HMAC" | "bcrypt" => "Safe",
         "ML-KEM" | "ML-DSA" | "SLH-DSA" | "Hybrid PQC" => "PQC",
         _ => "Investigate",
     }
@@ -179,6 +185,16 @@ pub fn normalize_algorithm(raw: &str) -> Option<String> {
         "x25519" => return Some("X25519".into()),
         "x448" => return Some("X448".into()),
         "eddsa" => return Some("Ed25519".into()),
+        "mldsa44" => return Some("ML-DSA-44".into()),
+        "mldsa65" => return Some("ML-DSA-65".into()),
+        "mldsa87" => return Some("ML-DSA-87".into()),
+        // Go's crypto/tls names for key exchange groups.
+        "x25519mlkem768" => return Some("X25519MLKEM768".into()),
+        "secp256r1mlkem768" => return Some("SecP256r1MLKEM768".into()),
+        "secp384r1mlkem1024" => return Some("SecP384r1MLKEM1024".into()),
+        "curvep256" => return Some("ECDH-P256".into()),
+        "curvep384" => return Some("ECDH-P384".into()),
+        "curvep521" => return Some("ECDH-P521".into()),
         "xdh" => return Some("X25519".into()),
         "diffiehellman" => return Some("DH".into()),
         "arcfour" => return Some("RC4".into()),
@@ -322,6 +338,13 @@ mod tests {
         assert_eq!(family_of("RC4"), "RC4");
         assert_eq!(family_of("SHA-1"), "SHA-1");
         assert_eq!(family_of("SHA-256"), "SHA-2");
+        assert_eq!(family_of("SHAKE256"), "SHA-3");
+        assert_eq!(family_of("SecP384r1MLKEM1024"), "Hybrid PQC");
+        assert_eq!(risk_of("SecP256r1MLKEM768"), "PQC");
+        assert_eq!(risk_of("SHAKE256"), "Safe");
+        assert_eq!(risk_of("bcrypt"), "Safe");
+        assert_eq!(risk_of("bcrypt-low-cost"), "Investigate");
+        assert_eq!(risk_of("ECDH-P256"), "Vulnerable");
         assert_eq!(family_of("MD5"), "MD5");
         assert_eq!(family_of("HMAC-MD5"), "MD5");
         assert_eq!(family_of("TLS1.0"), "Legacy TLS");

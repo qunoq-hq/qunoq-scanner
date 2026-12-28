@@ -168,7 +168,7 @@ fn purpose_of(algo: &str) -> &'static str {
     match family_of(algo) {
         "RSA" | "ECDSA" | "EdDSA" | "DSA" | "ML-DSA" => "Digital signature",
         "ECDH" | "DH" | "ML-KEM" | "Hybrid PQC" => "Key exchange",
-        "MD5" | "SHA-1" | "SHA-2" => "Hashing",
+        "MD5" | "SHA-1" | "SHA-2" | "SHA-3" => "Hashing",
         _ => "Data encryption",
     }
 }

@@ -188,3 +188,73 @@ fn adversarial_files_stay_within_time_budget() {
         assert!(took < budget, "{lang}: {took:?} on adversarial file");
     }
 }
+
+/// Scans one Go file the way the CLI does, dedupe included.
+fn scan_go(text: &str) -> qunoq_engine::ScanResult {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("a.go"), text).unwrap();
+    qunoq_engine::scan_path(dir.path(), &qunoq_engine::ScanOptions::default()).unwrap()
+}
+
+fn names(r: &qunoq_engine::ScanResult) -> Vec<&str> {
+    let mut v: Vec<&str> = r.assets.iter().map(|a| a.algorithm.as_str()).collect();
+    v.sort();
+    v
+}
+
+#[test]
+fn go_quantum_safe_crypto_is_inventory_and_never_graded() {
+    let r = scan_go(
+        "package a\n\nimport \"golang.org/x/crypto/bcrypt\"\nimport \"github.com/pquerna/otp\"\n\nfunc f() {\n\tcipher.NewGCM(b)\n\thmac.New(sha256.New, k)\n\tsha256.Sum256(d)\n\tsha512.Sum384(d)\n\tsha512.New()\n\tsha3.SumSHAKE256(d, 64)\n\tbcrypt.CompareHashAndPassword(h, p)\n\t_ = otp.AlgorithmSHA1\n\tmldsa.GenerateKey(mldsa.MLDSA65())\n}\n",
+    );
+    assert_eq!(
+        names(&r),
+        [
+            "AES-GCM",
+            "HMAC-SHA1",
+            "HMAC-SHA256",
+            "ML-DSA-65",
+            "SHA-256",
+            "SHA-384",
+            "SHA-512",
+            "SHAKE256",
+            "bcrypt"
+        ]
+    );
+    assert!(r.findings.is_empty(), "{:?}", r.findings);
+}
+
+#[test]
+fn go_tls_curves_on_one_line_are_all_reported() {
+    let r = scan_go("c.CurvePreferences = []tls.CurveID{tls.X25519, tls.CurveP256, tls.X25519}\n");
+    assert_eq!(names(&r), ["ECDH-P256", "X25519"]);
+    assert_eq!(r.findings.len(), 2, "classical only: graded");
+    let ids: std::collections::HashSet<_> = r.assets.iter().map(|a| &a.id).collect();
+    assert_eq!(ids.len(), 2);
+}
+
+#[test]
+fn go_tls_curves_next_to_a_hybrid_are_inventory_only() {
+    let r = scan_go(
+        "c.CurvePreferences = []tls.CurveID{tls.X25519MLKEM768, tls.SecP256r1MLKEM768, tls.SecP384r1MLKEM1024, tls.X25519, tls.CurveP521}\n",
+    );
+    assert_eq!(
+        names(&r),
+        [
+            "ECDH-P521",
+            "SecP256r1MLKEM768",
+            "SecP384r1MLKEM1024",
+            "X25519",
+            "X25519MLKEM768"
+        ]
+    );
+    assert!(r.findings.is_empty(), "{:?}", r.findings);
+}
+
+#[test]
+fn go_mldsa_parameter_sets_are_named() {
+    let r = scan_go(
+        "import \"crypto/mldsa\"\nvar all = []mldsa.Parameters{mldsa.MLDSA44(), mldsa.MLDSA65(), mldsa.MLDSA87()}\n",
+    );
+    assert_eq!(names(&r), ["ML-DSA", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87"]);
+}

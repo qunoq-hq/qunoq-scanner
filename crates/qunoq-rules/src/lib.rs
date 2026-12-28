@@ -74,6 +74,10 @@ pub struct RawRule {
     /// Appended to a captured algorithm, e.g. `-ECB` for a cipher-mode rule.
     #[serde(default)]
     pub algorithm_suffix: Option<String>,
+    /// Report every distinct algorithm on a matching line, not only the first, and keep them apart when several
+    /// belong to one family (`[]tls.CurveID{tls.X25519, tls.CurveP256}`).
+    #[serde(default)]
+    pub all_algorithms: bool,
     /// Named capture group holding a key size in bits or an EC curve name.
     #[serde(default)]
     pub key_size_group: Option<String>,
@@ -114,6 +118,7 @@ pub struct CompiledRule {
     pub extract_key_info: bool,
     pub algorithm_group: Option<String>,
     pub algorithm_suffix: Option<String>,
+    pub all_algorithms: bool,
     pub key_size_group: Option<String>,
     pub posture: Option<String>,
     pub source_status: Option<String>,
@@ -228,6 +233,7 @@ fn compile(raw: RawRule) -> Result<CompiledRule, RuleError> {
         extract_key_info: raw.extract_key_info,
         algorithm_group: raw.algorithm_group,
         algorithm_suffix: raw.algorithm_suffix,
+        all_algorithms: raw.all_algorithms,
         key_size_group: raw.key_size_group,
         posture: raw.posture,
         source_status: raw.source_status,

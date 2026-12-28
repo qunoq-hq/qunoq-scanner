@@ -190,7 +190,8 @@ pub fn cbom_primitive(a: &CryptoAsset) -> &'static str {
         "AES" | "3DES" | "RC2" => return "block-cipher",
         "ChaCha20" if algo.contains("POLY1305") => return "ae",
         "ChaCha20" | "RC4" => return "stream-cipher",
-        "SHA-1" | "SHA-2" | "MD5" => return "hash",
+        "SHA-3" if algo.starts_with("SHAKE") => return "xof",
+        "SHA-1" | "SHA-2" | "SHA-3" | "MD5" => return "hash",
         "HMAC" => return "mac",
         "RSA" => {
             if matches!(
@@ -412,8 +413,53 @@ fn cbom_component(a: &CryptoAsset, bom_ref: String) -> Value {
     })
 }
 
+/// What a CBOM describes: the scanned project, image or file (CycloneDX `metadata.component`).
+#[derive(Debug, Clone, Default)]
+pub struct CbomSubject {
+    /// CycloneDX component type: `application`, `container` or `file`.
+    pub component_type: &'static str,
+    /// The owner or organization, e.g. `dexidp`.
+    pub group: Option<String>,
+    pub name: String,
+    /// Commit of the scanned checkout, reported as the component's version.
+    pub commit: Option<String>,
+    pub branch: Option<String>,
+    /// The scanned folder inside the repository, when it is not the whole repository.
+    pub path: Option<String>,
+}
+
+fn subject_component(s: &CbomSubject) -> Value {
+    let mut c = json!({ "type": s.component_type, "bom-ref": "qunoq:subject", "name": s.name });
+    if let Some(g) = &s.group {
+        c["group"] = json!(g);
+    }
+    if let Some(v) = &s.commit {
+        c["version"] = json!(v);
+    }
+    let props: Vec<Value> = [
+        ("qunoq:commit", &s.commit),
+        ("qunoq:branch", &s.branch),
+        ("qunoq:path", &s.path),
+    ]
+    .into_iter()
+    .filter_map(|(k, v)| Some(prop(k, v.clone()?)))
+    .collect();
+    if !props.is_empty() {
+        c["properties"] = json!(props);
+    }
+    c
+}
+
 /// CycloneDX 1.6 CBOM. Validated against the official schema in tests (tests/cbom_schema.rs).
 pub fn to_cbom(result: &ScanResult) -> Result<String, EngineError> {
+    to_cbom_for(result, None)
+}
+
+/// [`to_cbom`] that also names what was scanned.
+pub fn to_cbom_for(
+    result: &ScanResult,
+    subject: Option<&CbomSubject>,
+) -> Result<String, EngineError> {
     let mut seen = std::collections::HashSet::new();
     let components: Vec<Value> = result
         .assets
@@ -439,6 +485,9 @@ pub fn to_cbom(result: &ScanResult) -> Result<String, EngineError> {
             "tools": { "components": [{ "type": "application", "name": "qunoq", "version": result.engine_version }] }
         },
     });
+    if let Some(s) = subject {
+        doc["metadata"]["component"] = subject_component(s);
+    }
     if let Some(g) = &result.dependency_graph {
         let (libs, deps, comps) = graph_parts(g, &seen);
         components.extend(libs);

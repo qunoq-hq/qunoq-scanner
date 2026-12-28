@@ -952,14 +952,382 @@ rules:
     primitive: other
     usage: other
     remediation_id: pqc-usage-informational
+    algorithm_group: alg
+    all_algorithms: true
+    # `case mldsa.MLDSA44():` and comparisons classify a key; the import still reports ML-DSA.
+    not_patterns:
+      - "^\\s*case\\b.*\\bmldsa\\."
+      - "[=!]=\\s*mldsa\\."
     languages: ["go"]
     patterns:
+      - "\\bmldsa\\.(?<alg>MLDSA(?:44|65|87))\\(\\)"
+      - "\"(?:go\\.step\\.sm/crypto|filippo\\.io|crypto)/mldsa\""
       - "(?:\"crypto/mlkem\"|circl/(?:kem|sign|kyber|dilithium))"
       - "\\bhpke\\.MLKEM\\d+(?:X25519|P256|P384)?\\(|\\bmlkem\\.(?:GenerateKey|NewEncapsulationKey|NewDecapsulationKey)(?:768|1024)\\("
     file_patterns:
       - "\\.go$"
     refs:
       - "https://pkg.go.dev/crypto/mlkem"
+      - "https://pkg.go.dev/crypto/mldsa"
+
+  - id: go-hash-sha256
+    title: "SHA-256 (go)"
+    category: code_pattern
+    algorithm: "SHA-256"
+    severity: info
+    confidence: 0.85
+    posture: Safe
+    source_status: safe
+    primitive: hash
+    usage: hashing
+    remediation_id: quantum-safe-inventory
+    all_algorithms: true
+    # hmac.New(sha256.New, ...) is a MAC (go-mac-hmac-*); `case crypto.SHA256:`, comparisons and
+    # name or OID tables (`crypto.SHA256: "SHA256"`) only name the hash.
+    not_patterns:
+      - "\\bhmac\\.New\\("
+      - "^\\s*case\\b"
+      - "[=!]=\\s*crypto\\.|crypto\\.\\w+\\s*[=!]="
+      - "^\\s*crypto\\.\\w+:\\s*(?:\"|asn1\\.|\\{)"
+    languages: ["go"]
+    patterns:
+      - "\\bsha256\\.(?:New|Sum256)\\b"
+      - "\\bcrypto\\.SHA256\\b"
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: go-hash-sha384
+    title: "SHA-384 (go)"
+    category: code_pattern
+    algorithm: "SHA-384"
+    severity: info
+    confidence: 0.85
+    posture: Safe
+    source_status: safe
+    primitive: hash
+    usage: hashing
+    remediation_id: quantum-safe-inventory
+    all_algorithms: true
+    # hmac.New(sha256.New, ...) is a MAC (go-mac-hmac-*); `case crypto.SHA256:`, comparisons and
+    # name or OID tables (`crypto.SHA256: "SHA256"`) only name the hash.
+    not_patterns:
+      - "\\bhmac\\.New\\("
+      - "^\\s*case\\b"
+      - "[=!]=\\s*crypto\\.|crypto\\.\\w+\\s*[=!]="
+      - "^\\s*crypto\\.\\w+:\\s*(?:\"|asn1\\.|\\{)"
+    languages: ["go"]
+    patterns:
+      - "\\bsha512\\.(?:New384|Sum384)\\b"
+      - "\\bcrypto\\.SHA384\\b"
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: go-hash-sha512
+    title: "SHA-512 (go)"
+    category: code_pattern
+    algorithm: "SHA-512"
+    severity: info
+    confidence: 0.85
+    posture: Safe
+    source_status: safe
+    primitive: hash
+    usage: hashing
+    remediation_id: quantum-safe-inventory
+    all_algorithms: true
+    # hmac.New(sha256.New, ...) is a MAC (go-mac-hmac-*); `case crypto.SHA256:`, comparisons and
+    # name or OID tables (`crypto.SHA256: "SHA256"`) only name the hash.
+    not_patterns:
+      - "\\bhmac\\.New\\("
+      - "^\\s*case\\b"
+      - "[=!]=\\s*crypto\\.|crypto\\.\\w+\\s*[=!]="
+      - "^\\s*crypto\\.\\w+:\\s*(?:\"|asn1\\.|\\{)"
+    languages: ["go"]
+    patterns:
+      - "\\bsha512\\.(?:New|Sum512)\\b"
+      - "\\bcrypto\\.SHA512\\b"
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/180/4/final"
+
+  - id: go-hash-shake256
+    title: "SHAKE256 (go)"
+    category: code_pattern
+    algorithm: "SHAKE256"
+    severity: info
+    confidence: 0.85
+    posture: Safe
+    source_status: safe
+    primitive: hash
+    usage: hashing
+    remediation_id: quantum-safe-inventory
+    all_algorithms: true
+    languages: ["go"]
+    patterns:
+      - "\\bsha3\\.(?:NewSHAKE256|SumSHAKE256|NewShake256|ShakeSum256)\\("
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/202/final"
+
+  - id: go-cipher-aes-gcm
+    title: "AES-GCM (go)"
+    category: code_pattern
+    algorithm: "AES-GCM"
+    severity: info
+    confidence: 0.85
+    posture: Safe
+    source_status: safe
+    primitive: block-cipher
+    usage: encryption
+    remediation_id: quantum-safe-inventory
+    all_algorithms: true
+    languages: ["go"]
+    patterns:
+      - "\\bcipher\\.NewGCM(?:WithNonceSize|WithTagSize|WithRandomNonce)?\\("
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://csrc.nist.gov/pubs/sp/800/38/d/final"
+
+  - id: go-mac-hmac-sha256
+    title: "HMAC-SHA256 (go)"
+    category: code_pattern
+    algorithm: "HMAC-SHA256"
+    severity: info
+    confidence: 0.85
+    posture: Safe
+    source_status: safe
+    primitive: mac
+    usage: other
+    remediation_id: quantum-safe-inventory
+    all_algorithms: true
+    languages: ["go"]
+    patterns:
+      - "\\bhmac\\.New\\(\\s*sha256\\.New\\b"
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/198-1/final"
+
+  - id: go-mac-hmac-sha384
+    title: "HMAC-SHA384 (go)"
+    category: code_pattern
+    algorithm: "HMAC-SHA384"
+    severity: info
+    confidence: 0.85
+    posture: Safe
+    source_status: safe
+    primitive: mac
+    usage: other
+    remediation_id: quantum-safe-inventory
+    all_algorithms: true
+    languages: ["go"]
+    patterns:
+      - "\\bhmac\\.New\\(\\s*sha512\\.New384\\b"
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/198-1/final"
+
+  - id: go-mac-hmac-sha512
+    title: "HMAC-SHA512 (go)"
+    category: code_pattern
+    algorithm: "HMAC-SHA512"
+    severity: info
+    confidence: 0.85
+    posture: Safe
+    source_status: safe
+    primitive: mac
+    usage: other
+    remediation_id: quantum-safe-inventory
+    all_algorithms: true
+    languages: ["go"]
+    patterns:
+      - "\\bhmac\\.New\\(\\s*sha512\\.New\\b"
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/198-1/final"
+
+  - id: go-mac-hmac
+    title: "HMAC, hash chosen elsewhere (go)"
+    category: code_pattern
+    algorithm: "HMAC"
+    severity: info
+    confidence: 0.70
+    posture: Safe
+    source_status: safe
+    primitive: mac
+    usage: other
+    remediation_id: quantum-safe-inventory
+    all_algorithms: true
+    not_patterns:
+      - "\\bhmac\\.New\\(\\s*(?:md5|sha1|sha256|sha512)\\.New"
+    languages: ["go"]
+    patterns:
+      - "\\bhmac\\.New\\("
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://csrc.nist.gov/pubs/fips/198-1/final"
+
+  - id: go-mac-hmac-sha1
+    title: "HMAC-SHA1 (go)"
+    category: code_pattern
+    algorithm: "HMAC-SHA1"
+    severity: info
+    confidence: 0.85
+    posture: Investigate
+    source_status: review
+    primitive: mac
+    usage: other
+    remediation_id: hmac-sha1-review
+    all_algorithms: true
+    languages: ["go"]
+    patterns:
+      - "\\bhmac\\.New\\(\\s*sha1\\.New\\b"
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://csrc.nist.gov/pubs/sp/800/131/a/r2/final"
+
+  - id: go-otp-hmac-sha1
+    title: "One-time passwords with HMAC-SHA1 (go)"
+    category: code_pattern
+    algorithm: "HMAC-SHA1"
+    severity: info
+    confidence: 0.85
+    posture: Investigate
+    source_status: review
+    primitive: mac
+    usage: other
+    remediation_id: hmac-sha1-review
+    # totp.Validate and GenerateCode always use SHA-1; only their ...Custom variants take an algorithm.
+    all_algorithms: true
+    requires:
+      - "\"github\\.com/pquerna/otp(?:/totp|/hotp)?\""
+    not_patterns:
+      - "^\\s*case\\b"
+      - "[=!]=\\s*otp\\.|otp\\.\\w+\\s*[=!]="
+    languages: ["go"]
+    patterns:
+      - "\\botp\\.AlgorithmSHA1\\b"
+      - "\\b(?:totp|hotp)\\.(?:Validate|GenerateCode)\\("
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://pkg.go.dev/github.com/pquerna/otp"
+
+  - id: go-kdf-bcrypt
+    title: "bcrypt password hashing (go)"
+    category: code_pattern
+    algorithm: "bcrypt"
+    severity: info
+    confidence: 0.85
+    posture: Safe
+    source_status: safe
+    primitive: kdf
+    usage: other
+    remediation_id: quantum-safe-inventory
+    all_algorithms: true
+    requires:
+      - "\"golang\\.org/x/crypto/bcrypt\""
+    languages: ["go"]
+    patterns:
+      - "\\bbcrypt\\.(?:GenerateFromPassword|CompareHashAndPassword|Cost)\\("
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://pkg.go.dev/golang.org/x/crypto/bcrypt"
+
+  - id: go-tls-kex-hybrid
+    title: "Post-quantum hybrid TLS key exchange (go)"
+    category: code_pattern
+    algorithm: "X25519MLKEM768"
+    severity: info
+    confidence: 0.85
+    posture: PQC
+    source_status: pqc
+    primitive: kex
+    usage: key-exchange
+    remediation_id: pqc-usage-informational
+    all_algorithms: true
+    algorithm_group: alg
+    # `case tls.X25519:`, comparisons and name tables (`tls.X25519: "X25519"`) describe a connection, not a choice.
+    not_patterns:
+      - "^\\s*case\\b"
+      - "[=!]=\\s*tls\\.|tls\\.\\w+\\s*[=!]="
+      - "^\\s*tls\\.\\w+\\s*:"
+    languages: ["go"]
+    patterns:
+      - "\\btls\\.(?<alg>X25519MLKEM768|SecP256r1MLKEM768|SecP384r1MLKEM1024)\\b"
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://pkg.go.dev/crypto/tls#CurveID"
+
+  - id: go-tls-kex-classical
+    title: "Classical-only TLS key exchange (go)"
+    category: code_pattern
+    algorithm: "ECDH"
+    severity: high
+    confidence: 0.85
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: kex
+    usage: key-exchange
+    remediation_id: classical-kex-to-mlkem
+    # Setting CurvePreferences without a hybrid turns off the X25519MLKEM768 that Go 1.24+ offers by default.
+    all_algorithms: true
+    algorithm_group: alg
+    requires_absent:
+      - "\\btls\\.(?:X25519MLKEM768|SecP256r1MLKEM768|SecP384r1MLKEM1024)\\b"
+    # `case tls.X25519:`, comparisons and name tables (`tls.X25519: "X25519"`) describe a connection, not a choice.
+    not_patterns:
+      - "^\\s*case\\b"
+      - "[=!]=\\s*tls\\.|tls\\.\\w+\\s*[=!]="
+      - "^\\s*tls\\.\\w+\\s*:"
+    languages: ["go"]
+    patterns:
+      - "\\btls\\.(?<alg>X25519|CurveP256|CurveP384|CurveP521)\\b"
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://pkg.go.dev/crypto/tls#CurveID"
+
+  - id: go-tls-kex-fallback
+    title: "Classical TLS key exchange next to a hybrid (go)"
+    category: code_pattern
+    algorithm: "ECDH"
+    severity: info
+    confidence: 0.70
+    posture: Vulnerable
+    source_status: vulnerable
+    primitive: kex
+    usage: key-exchange
+    remediation_id: classical-kex-to-mlkem
+    # The file also offers a hybrid, so these are fallbacks: inventory only (confidence below 0.75 is not graded).
+    all_algorithms: true
+    algorithm_group: alg
+    requires:
+      - "\\btls\\.(?:X25519MLKEM768|SecP256r1MLKEM768|SecP384r1MLKEM1024)\\b"
+    # `case tls.X25519:`, comparisons and name tables (`tls.X25519: "X25519"`) describe a connection, not a choice.
+    not_patterns:
+      - "^\\s*case\\b"
+      - "[=!]=\\s*tls\\.|tls\\.\\w+\\s*[=!]="
+      - "^\\s*tls\\.\\w+\\s*:"
+    languages: ["go"]
+    patterns:
+      - "\\btls\\.(?<alg>X25519|CurveP256|CurveP384|CurveP521)\\b"
+    file_patterns:
+      - "\\.go$"
+    refs:
+      - "https://pkg.go.dev/crypto/tls#CurveID"
 
   - id: go-tls-old-protocol
     title: "Tls old protocol (go)"

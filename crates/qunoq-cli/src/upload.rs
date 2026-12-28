@@ -98,40 +98,15 @@ pub fn source_context(scan_root: Option<&Path>) -> Value {
             env("BUILD_URL"),
         )
     } else {
-        let (commit, branch) = scan_root.map(local_git).unwrap_or((None, None));
+        let (commit, branch) = scan_root
+            .map(crate::project::local_git)
+            .unwrap_or((None, None));
         let name = scan_root
             .and_then(|p| p.canonicalize().ok())
             .and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_string()));
         ("local", name, commit, branch, None)
     };
     json!({ "ci": ci, "name": env("QUNOQ_PROJECT").or(name), "commit": commit, "branch": branch, "run_url": run })
-}
-
-/// HEAD commit and branch read straight from .git, without running git.
-fn local_git(root: &Path) -> (Option<String>, Option<String>) {
-    let mut dir = root.canonicalize().ok();
-    while let Some(d) = dir {
-        let git = d.join(".git");
-        if let Ok(head) = std::fs::read_to_string(git.join("HEAD")) {
-            let head = head.trim();
-            if let Some(r) = head.strip_prefix("ref: ") {
-                let commit = std::fs::read_to_string(git.join(r))
-                    .ok()
-                    .map(|s| s.trim().to_string())
-                    .or_else(|| {
-                        std::fs::read_to_string(git.join("packed-refs"))
-                            .ok()?
-                            .lines()
-                            .find(|l| l.ends_with(r))
-                            .map(|l| l[..40.min(l.len())].to_string())
-                    });
-                return (commit, r.strip_prefix("refs/heads/").map(str::to_string));
-            }
-            return (Some(head.to_string()), None);
-        }
-        dir = d.parent().map(Path::to_path_buf);
-    }
-    (None, None)
 }
 
 /// Build the upload payload from `qunoq scan --format json` output. Only allow-listed fields are copied.

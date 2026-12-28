@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use chrono::Utc;
-use qunoq_engine::export::{cbom_primitive, to_cbom, to_sbom};
+use qunoq_engine::export::{cbom_primitive, to_cbom, to_cbom_for, to_sbom, CbomSubject};
 use qunoq_engine::model::{CryptoAsset, ScanOptions, ScanResult};
 use qunoq_engine::scan::scan_path;
 use serde_json::Value;
@@ -323,4 +323,27 @@ fn sbom_lists_every_package_and_validates() {
     let r = scan_path(dir.path(), &ScanOptions::default()).unwrap();
     let v: Value = serde_json::from_str(&to_sbom(&r).unwrap()).unwrap();
     assert!(v["components"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn the_scanned_project_is_named_and_validates() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("a.go"), "h := sha256.New()\n").unwrap();
+    let r = scan_path(dir.path(), &ScanOptions::default()).unwrap();
+    let subject = CbomSubject {
+        component_type: "application",
+        group: Some("dexidp".into()),
+        name: "dex".into(),
+        commit: Some("dc2cc7843fc2af154db93173772d8c50509cbcec".into()),
+        branch: Some("main".into()),
+        path: Some("server".into()),
+    };
+    let cbom = to_cbom_for(&r, Some(&subject)).unwrap();
+    let errors = schema_errors(&cbom);
+    assert!(errors.is_empty(), "{errors:#?}");
+    let v: Value = serde_json::from_str(&cbom).unwrap();
+    let c = &v["metadata"]["component"];
+    assert_eq!(c["group"], "dexidp");
+    assert_eq!(c["name"], "dex");
+    assert_eq!(c["version"], "dc2cc7843fc2af154db93173772d8c50509cbcec");
 }
