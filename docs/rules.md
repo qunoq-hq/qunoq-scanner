@@ -53,6 +53,9 @@ Generated with `qunoq rules --json`. Pattern rules cover source code, dependency
 | `c-openssl-rsa-keygen` | high | RSA | c, cpp | Openssl rsa keygen (c-cpp) |
 | `c-oqs-pqc` | info | ML-KEM | c, cpp | Oqs pqc (c-cpp) |
 | `c-pbkdf2-low-iterations` | medium | PBKDF2-low-iterations | c, cpp | Pbkdf2 low iterations (c-cpp) |
+| `c-secp256k1-ecdh` | high | ECDH-secp256k1 | c, cpp | libsecp256k1 ECDH (c-cpp) |
+| `c-secp256k1-ecdsa` | high | ECDSA-secp256k1 | c, cpp | libsecp256k1 ECDSA (c-cpp) |
+| `c-secp256k1-schnorr` | high | Schnorr-secp256k1 | c, cpp | libsecp256k1 Schnorr (BIP-340) (c-cpp) |
 | `c-sodium-kex-keygen` | high | X25519 | c, cpp | Sodium kex keygen (c-cpp) |
 | `c-sodium-sign-keygen` | high | Ed25519 | c, cpp | Sodium sign keygen (c-cpp) |
 | `c-ssl-old-protocol` | high | TLS1.0 | c, cpp | Ssl old protocol (c-cpp) |
@@ -69,21 +72,38 @@ Generated with `qunoq rules --json`. Pattern rules cover source code, dependency
 | `cs-weak-hash` | medium | MD5 | csharp | Weak hash (csharp) |
 | `go-cbc-no-auth` | low | AES-CBC | go | Cbc no auth (go) |
 | `go-cipher-3des` | high | 3DES | go | Cipher 3des (go) |
+| `go-cipher-aes-gcm` | info | AES-GCM | go | AES-GCM (go) |
 | `go-cipher-des` | high | DES | go | Cipher des (go) |
 | `go-cipher-rc4` | high | RC4 | go | Cipher rc4 (go) |
 | `go-ecb-mode` | high | AES-ECB | go | Ecb mode (go) |
 | `go-eddsa-import` | high | Ed25519 | go | EdDSA package import (go) |
 | `go-eddsa-sign-verify` | high | Ed25519 | go | EdDSA sign/verify (go) |
+| `go-hash-sha256` | info | SHA-256 | go | SHA-256 (go) |
+| `go-hash-sha384` | info | SHA-384 | go | SHA-384 (go) |
+| `go-hash-sha512` | info | SHA-512 | go | SHA-512 (go) |
+| `go-hash-shake256` | info | SHAKE256 | go | SHAKE256 (go) |
+| `go-kdf-bcrypt` | info | bcrypt | go | bcrypt password hashing (go) |
 | `go-keygen-dsa` | high | DSA | go | Keygen dsa (go) |
 | `go-keygen-ecdh` | high | ECDH | go | Keygen ecdh (go) |
 | `go-keygen-ecdsa` | high | ECDSA | go | Keygen ecdsa (go) |
 | `go-keygen-ed25519` | high | Ed25519 | go | Keygen ed25519 (go) |
 | `go-keygen-rsa` | high | RSA | go | Keygen rsa (go) |
+| `go-mac-hmac` | info | HMAC | go | HMAC, hash chosen elsewhere (go) |
 | `go-mac-hmac-md5` | medium | HMAC-MD5 | go | Mac hmac md5 (go) |
+| `go-mac-hmac-sha1` | info | HMAC-SHA1 | go | HMAC-SHA1 (go) |
+| `go-mac-hmac-sha256` | info | HMAC-SHA256 | go | HMAC-SHA256 (go) |
+| `go-mac-hmac-sha384` | info | HMAC-SHA384 | go | HMAC-SHA384 (go) |
+| `go-mac-hmac-sha512` | info | HMAC-SHA512 | go | HMAC-SHA512 (go) |
+| `go-otp-hmac-sha1` | info | HMAC-SHA1 | go | One-time passwords with HMAC-SHA1 (go) |
 | `go-pbkdf2-low-iterations` | medium | PBKDF2-low-iterations | go | Pbkdf2 low iterations (go) |
 | `go-pqc-usage` | info | ML-KEM | go | Pqc usage (go) |
+| `go-tls-kex-classical` | high | ECDH | go | Classical-only TLS key exchange (go) |
+| `go-tls-kex-fallback` | info | ECDH | go | Classical TLS key exchange next to a hybrid (go) |
+| `go-tls-kex-hybrid` | info | X25519MLKEM768 | go | Post-quantum hybrid TLS key exchange (go) |
 | `go-tls-old-protocol` | high | TLS1.0 | go | Tls old protocol (go) |
 | `go-weak-hash` | medium | MD5 | go | Weak hash (go) |
+| `go-x25519` | high | X25519 | go | X25519 key exchange (go) |
+| `go-x509-sigalg` | high | RSA | go | X509 signature algorithm (go) |
 | `go-x509-weak-sigalg` | medium | SHA-1 | go | X509 weak sigalg (go) |
 | `java-bouncycastle-pqc` | info | ML-KEM | java, kotlin | Bouncycastle pqc (java-kotlin) |
 | `java-cbc-no-auth` | low | AES-CBC | java, kotlin | Cbc no auth (java-kotlin) |
@@ -97,9 +117,12 @@ Generated with `qunoq rules --json`. Pattern rules cover source code, dependency
 | `java-keygen-rsa` | high | RSA | java, kotlin | Keygen rsa (java-kotlin) |
 | `java-mac-hmac-md5` | medium | HMAC-MD5 | java, kotlin | Mac hmac md5 (java-kotlin) |
 | `java-pbkdf2-low-iterations` | medium | PBKDF2-low-iterations | java, kotlin | Pbkdf2 low iterations (java-kotlin) |
+| `java-pk-alg-name` | high | RSA | java, kotlin | Public-key algorithm name (java-kotlin) |
 | `java-securerandom-sha1prng` | low | Insecure-RNG | java, kotlin | Securerandom sha1prng (java-kotlin) |
+| `java-signature-alg-name` | high | RSA | java, kotlin | Signature algorithm name (java-kotlin) |
 | `java-signature-classical` | high | RSA | java, kotlin | Signature classical (java-kotlin) |
 | `java-tls-old-protocol` | high | TLS1.0 | java, kotlin | Tls old protocol (java-kotlin) |
+| `java-weak-alg-name` | medium | MD5 | java, kotlin | Broken algorithm name (java-kotlin) |
 | `java-weak-hash` | medium | MD5 | java, kotlin | Weak hash (java-kotlin) |
 | `js-bcryptjs-cost-low` | medium | bcrypt-low-cost | js, ts | Bcryptjs cost low (js-ts) |
 | `js-cbc-no-auth` | low | AES-CBC | js, ts | Cbc no auth (js-ts) |
@@ -163,14 +186,20 @@ Generated with `qunoq rules --json`. Pattern rules cover source code, dependency
 | `py-oqs-pqc` | info | ML-KEM | python | Oqs pqc (python) |
 | `py-paramiko-dss` | high | DSA | python | Paramiko dss (python) |
 | `py-pbkdf2-low-iterations` | medium | PBKDF2-low-iterations | python | Pbkdf2 low iterations (python) |
+| `py-pqc-cryptography` | info | ML-KEM | python | ML-KEM / ML-DSA in cryptography (python) |
+| `py-pyca-weak-hash` | medium | MD5 | python | MD5 / SHA-1 in cryptography (python) |
 | `py-pycrypto-rsa-generate` | high | RSA | python | Pycrypto rsa generate (python) |
 | `py-random-token` | medium | Insecure-RNG | python | Random token (python) |
+| `py-rsa-package` | high | RSA | python | RSA via the rsa package (python) |
 | `py-ssl-old-protocol` | high | TLS1.0 | python | Ssl old protocol (python) |
 | `py-weak-hash` | medium | MD5 | python | Weak hash (python) |
+| `py-x25519-kex` | high | X25519 | python | X25519/X448 key exchange (python) |
 | `ruby-cbc-no-auth` | low | AES-CBC | ruby | Cbc no auth (ruby) |
 | `ruby-cipher-des` | high | DES | ruby | Cipher des (ruby) |
 | `ruby-cipher-rc4` | high | RC4 | ruby | Cipher rc4 (ruby) |
+| `ruby-dh` | high | DH | ruby | Diffie-Hellman key exchange (ruby) |
 | `ruby-ecb-mode` | high | AES-ECB | ruby | Ecb mode (ruby) |
+| `ruby-ecdh` | high | ECDH | ruby | ECDH key exchange (ruby) |
 | `ruby-keygen-dsa` | high | DSA | ruby | Keygen dsa (ruby) |
 | `ruby-keygen-ec` | high | ECDSA | ruby | Keygen ec (ruby) |
 | `ruby-keygen-rsa` | high | RSA | ruby | Keygen rsa (ruby) |
@@ -205,6 +234,8 @@ Generated with `qunoq rules --json`. Pattern rules cover source code, dependency
 | `swift-rsa-sign-pkcs1` | high | RSA | swift | Rsa sign pkcs1 (swift) |
 | `swift-seckey-rsa` | high | RSA | swift | Seckey rsa (swift) |
 | `swift-weak-hash` | medium | MD5 | swift | Weak hash (swift) |
+| `xml-sig-pk` | high | RSA | java, kotlin, csharp, python, go, javascript, typescript, ruby, php, xml | XML Signature / Encryption public-key algorithm |
+| `xml-sig-weak` | medium | SHA-1 | java, kotlin, csharp, python, go, javascript, typescript, ruby, php, xml | XML Signature / Encryption broken algorithm |
 
 ## Built-in binary and package checks
 

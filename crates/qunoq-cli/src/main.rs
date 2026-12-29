@@ -2,6 +2,7 @@
 //! quantum computers will break.
 
 mod policy;
+mod project;
 mod report;
 mod style;
 mod upload;
@@ -9,7 +10,7 @@ mod upload;
 use anyhow::{bail, Context, Result};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use policy::{FailOn, Policy};
-use qunoq_engine::export::{to_cbom, to_csv, to_sarif_with, to_sbom, Suppressed};
+use qunoq_engine::export::{to_cbom_for, to_csv, to_sarif_with, to_sbom, Suppressed};
 use qunoq_engine::{report as summary, scan_path, Finding, ScanOptions};
 use report::{EndpointReport, Gate, ScanReport};
 use std::fs;
@@ -382,7 +383,10 @@ fn scan(a: ScanArgs, ci: bool, no_color: bool, stdout_tty: bool) -> Result<ExitC
                     .collect();
                 to_sarif_with(&report.result, &report.active, &sup)? + "\n"
             }
-            Format::Cbom => to_cbom(&report.result)? + "\n",
+            Format::Cbom => {
+                let subject = project::subject(&a.path, report.kind, report.image.as_deref());
+                to_cbom_for(&report.result, subject.as_ref())? + "\n"
+            }
             Format::Sbom => to_sbom(&report.result)? + "\n",
             Format::Csv => to_csv(&report.result)?,
             Format::Html => report::render_page(&report::scan_view(&report)),

@@ -7,7 +7,7 @@ All notable changes to this project are documented here. The format follows
 
 First public release.
 
-- Source code scanning with 203 rules (Java, Kotlin, Python, Go, JavaScript/TypeScript, C/C++, C#, Rust, Ruby, PHP, Swift, shell), plus dependency manifests for 9 package ecosystems,
+- Source code scanning with 206 rules (Java, Kotlin, Python, Go, JavaScript/TypeScript, C/C++, C#, Rust, Ruby, PHP, Swift, shell), plus dependency manifests for 9 package ecosystems,
   certificates and keys, and TLS server configuration.
 - Compiled binary analysis (ELF, Mach-O, PE): linked crypto libraries, embedded OpenSSL versions, crypto
   symbols, Go standard-library crypto and TLS stack version, Rust crypto crates.
@@ -34,3 +34,8 @@ First public release.
   provides it (`assets`). Findings from Node.js `crypto`, Go's `crypto/...` or Python's `hashlib` get a standard-library
   node. Libraries the catalog marks as offering post-quantum algorithms carry `pqc: true`.
 - `--sbom` and `--format sbom`: a CycloneDX 1.6 SBOM of every package the committed lockfiles and manifests name.
+- Go: ML-DSA from `crypto/mldsa` with its parameter set; TLS key exchange choices (`tls.X25519`, `tls.CurveP256`,
+  `tls.X25519MLKEM768` and the other hybrids), graded only when the file offers no hybrid; and, as inventory that never
+  affects the grade, AES-GCM, HMAC, SHA-256/384/512, SHAKE256, bcrypt and HMAC-SHA-1 one-time passwords.
+- The CBOM names the scanned project and commit (`metadata.component`), read from the local `.git` folder. Set
+  `QUNOQ_PROJECT` to override the name.

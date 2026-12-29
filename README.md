@@ -51,7 +51,7 @@ $ qunoq scan .
 
 | Target | Command | What it finds |
 |---|---|---|
-| Source code | `qunoq scan .` | 202 rules across Java, Kotlin, Python, Go, JavaScript/TypeScript, C/C++, C#, Rust, Ruby, PHP, Swift and shell scripts: key generation, signing, key exchange, ciphers, hashes, JWT algorithms |
+| Source code | `qunoq scan .` | 206 rules across Java, Kotlin, Python, Go, JavaScript/TypeScript, C/C++, C#, Rust, Ruby, PHP, Swift and shell scripts: key generation, signing, key exchange, ciphers, hashes, JWT algorithms |
 | Dependencies | `qunoq scan .` | Crypto libraries in npm, PyPI, Maven/Gradle, Go modules, Cargo, RubyGems, Composer, NuGet and Swift manifests |
 | Keys and certificates | `qunoq scan .` | PEM/DER certificates and keys: algorithm, key size, expiry; CA bundles collapse to one line |
 | Config files | `qunoq scan .` | TLS versions and cipher suites in nginx, Apache and other server configs (.conf, .cfg, YAML, JSON, XML, properties) |
@@ -65,25 +65,26 @@ ones a browser or `ssh` client makes, and never log in. Only probe systems you o
 
 ## Install
 
-**Prebuilt binary** (Linux, macOS, Windows): download from [Releases](https://github.com/qunoq-hq/qunoq-scanner/releases), or:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/qunoq-hq/qunoq-scanner/main/scripts/install.sh | sh
-```
-
-The script checks the SHA-256 checksum of the download before installing.
-
-**Docker:**
-
-```bash
-docker run --rm -v "$PWD:/src" ghcr.io/qunoq-hq/qunoq-scanner qunoq scan .
-```
-
 **From source** (Rust 1.80 or later):
 
 ```bash
 cargo install --git https://github.com/qunoq-hq/qunoq-scanner qunoq-cli
 ```
+
+**Coming with the first release.** These do not work yet, because no release has been published:
+
+- Prebuilt binaries for Linux, macOS and Windows on [Releases](https://github.com/qunoq-hq/qunoq-scanner/releases),
+  and an install script that checks the SHA-256 checksum of the download:
+
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/qunoq-hq/qunoq-scanner/main/scripts/install.sh | sh
+  ```
+
+- A Docker image:
+
+  ```bash
+  docker run --rm -v "$PWD:/src" ghcr.io/qunoq-hq/qunoq-scanner qunoq scan .
+  ```
 
 ## Usage
 
@@ -160,6 +161,9 @@ not only the crypto ones, with the links between them and a note for each source
 
 `qunoq ci` is `qunoq scan` with CI defaults. It fails on high or critical findings in first-party code and skips
 `node_modules`, `target`, `dist` and `.git`.
+
+The GitHub Action and the Docker image below need the first release, which is not published yet. Until then, install
+from source in your CI job and run `qunoq ci .`.
 
 ### GitHub Actions
 

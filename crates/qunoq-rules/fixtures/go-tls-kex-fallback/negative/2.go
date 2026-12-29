@@ -1,0 +1,2 @@
+	tls.X25519MLKEM768,
+	case tls.X25519:

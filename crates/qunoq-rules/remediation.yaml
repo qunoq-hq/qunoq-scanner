@@ -224,3 +224,18 @@
     than the primitive's own design intends.
   targetAlgorithm: PBKDF2-SHA256 with >= 600,000 iterations, or bcrypt/Argon2id at a modern cost factor
   refs: ["NIST SP 800-63B"]
+
+- id: quantum-safe-inventory
+  summary: >-
+    Informational only: this algorithm has no known quantum or classical problem, and is listed so the inventory is
+    complete. No fix needed.
+  targetAlgorithm: No change required
+  refs: ["NIST IR 8547"]
+
+- id: hmac-sha1-review
+  summary: >-
+    Informational: HMAC-SHA-1 is not broken by the SHA-1 collision attacks or by a quantum computer, but NIST plans to
+    retire SHA-1 everywhere by the end of 2030. Prefer HMAC-SHA-256 for new uses. For one-time passwords, check first
+    that your users' authenticator apps support SHA-256; many only support SHA-1.
+  targetAlgorithm: HMAC-SHA-256 where both sides support it
+  refs: ["RFC 6238", "NIST SP 800-131A Rev. 2"]

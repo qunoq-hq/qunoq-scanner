@@ -364,6 +364,12 @@ fn dedupe_same_line(assets: &mut Vec<crate::model::CryptoAsset>) {
             .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
             || id.starts_with("ts:")
     };
+    // Rules that list every algorithm on a line keep P-256 and X25519 apart, though both are ECDH.
+    let by_algorithm = |id: &str| {
+        qunoq_rules::RULES
+            .iter()
+            .any(|r| r.all_algorithms && r.id == id)
+    };
     let mut keep: std::collections::HashMap<(String, Option<u32>, String), usize> =
         std::collections::HashMap::new();
     let mut drop = vec![false; assets.len()];
@@ -371,7 +377,11 @@ fn dedupe_same_line(assets: &mut Vec<crate::model::CryptoAsset>) {
         let key = (
             a.path.clone(),
             a.line,
-            qunoq_rules::family_of(&a.algorithm).to_string(),
+            if by_algorithm(&a.rule_id) {
+                a.algorithm.clone()
+            } else {
+                qunoq_rules::family_of(&a.algorithm).to_string()
+            },
         );
         match keep.get(&key) {
             None => {
